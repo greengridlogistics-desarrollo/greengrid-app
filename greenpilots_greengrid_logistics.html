@@ -613,18 +613,43 @@
         return;
       }
       const t = state.activeTrip;
+      const cleanQuery = (val) => {
+        const m = (val || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+        return m ? `${m[1]},${m[2]}` : `${val}, Chile`;
+      };
+      const qA = encodeURIComponent(cleanQuery(t.origin));
+      const qB = encodeURIComponent(cleanQuery(t.dest));
+      const gmapsA = `https://www.google.com/maps/dir/?api=1&destination=${qA}`;
+      const wazeA = `https://waze.com/ul?q=${qA}&navigate=yes`;
+      const gmapsB = `https://www.google.com/maps/dir/?api=1&destination=${qB}`;
+      const wazeB = `https://waze.com/ul?q=${qB}&navigate=yes`;
+
       badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
       badge.textContent = t.stage;
       box.innerHTML = `
-        <div class="space-y-2.5 mt-1">
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5">
-            <div class="flex justify-between text-xs"><span class="text-slate-500">Punto A (Retiro):</span><b class="text-slate-900">${t.origin}</b></div>
-            <div class="flex justify-between text-xs"><span class="text-slate-500">Punto B (Entrega):</span><b class="text-emerald-700">${t.dest}</b></div>
-            <div class="flex justify-between text-xs pt-1 border-t border-slate-200"><span class="text-slate-500">Carga:</span><b class="text-slate-800">${t.description || 'Carga'}</b></div>
+        <div class="space-y-3 mt-1">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2.5">
+            <div>
+              <p class="text-[11px] text-slate-500 font-semibold">Punto A (Retiro):</p>
+              <p class="text-xs font-bold text-slate-900 mt-0.5">${t.origin}</p>
+              <div class="flex gap-1.5 mt-1.5">
+                <a href="${gmapsA}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-800 text-center">Google Maps A</a>
+                <a href="${wazeA}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold text-sky-800 text-center">Waze A</a>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-200">
+              <p class="text-[11px] text-slate-500 font-semibold">Punto B (Entrega):</p>
+              <p class="text-xs font-bold text-emerald-700 mt-0.5">${t.dest}</p>
+              <div class="flex gap-1.5 mt-1.5">
+                <a href="${gmapsB}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-800 text-center">Google Maps B</a>
+                <a href="${wazeB}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold text-sky-800 text-center">Waze B</a>
+              </div>
+            </div>
+            <div class="flex justify-between text-xs pt-2 border-t border-slate-200"><span class="text-slate-500">Carga:</span><b class="text-slate-800">${t.description || 'Carga'}</b></div>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button id="btnTripPickup" type="button" class="py-2 px-3 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 transition">Carga Retirada</button>
-            <button id="btnTripDeliver" type="button" class="py-2 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">Marcar Entregado</button>
+            <button id="btnTripPickup" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 transition">Carga Retirada</button>
+            <button id="btnTripDeliver" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">Marcar Entregado</button>
           </div>
         </div>
       `;

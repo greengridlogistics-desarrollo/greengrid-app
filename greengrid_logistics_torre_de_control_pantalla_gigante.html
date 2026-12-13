@@ -162,33 +162,18 @@
             <i data-lucide="map-pin" class="w-4 h-4 text-emerald-400"></i>
             <span>Nueva Carga (Punto A → Punto B)</span>
           </h2>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-2">
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Punto A (Retiro)</label>
-              <select id="selOrigin" class="w-full px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white">
-                <option value="Santiago">Santiago Centro</option>
-                <option value="Puente Alto">Puente Alto</option>
-                <option value="Maipú">Maipú</option>
-                <option value="San Bernardo">San Bernardo</option>
-                <option value="Valparaíso">Valparaíso</option>
-                <option value="Concepción">Concepción</option>
-                <option value="Antofagasta">Antofagasta</option>
-                <option value="Puerto Montt">Puerto Montt</option>
-              </select>
+              <label class="block text-[11px] text-slate-400 mb-1">Punto A (Retiro: dirección exacta o coord. Google)</label>
+              <input id="inputOrigin" type="text" value="Santiago Centro" placeholder="Ej: Av. Concha y Toro 1149 o -33.611, -70.575" class="w-full px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
             </div>
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Punto B (Entrega)</label>
-              <select id="selDest" class="w-full px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white">
-                <option value="Valparaíso">Valparaíso</option>
-                <option value="Santiago">Santiago Centro</option>
-                <option value="Puente Alto">Puente Alto</option>
-                <option value="Maipú">Maipú</option>
-                <option value="San Bernardo">San Bernardo</option>
-                <option value="Concepción">Concepción</option>
-                <option value="Antofagasta">Antofagasta</option>
-                <option value="Puerto Montt">Puerto Montt</option>
-              </select>
+              <label class="block text-[11px] text-slate-400 mb-1">Punto B (Entrega: dirección exacta o coord. Google)</label>
+              <input id="inputDest" type="text" value="Puente Alto" placeholder="Ej: Av. Providencia 1234 o -33.437, -70.650" class="w-full px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
             </div>
+            <button id="btnLocatePoints" type="button" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 transition">
+              Ubicar Punto A y B en el mapa
+            </button>
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Descripción de carga</label>
@@ -258,6 +243,8 @@
       filterVehicle: 'Todos',
       sortBy: 'distance',
       doneCount: 0,
+      pointA: { label: 'Santiago Centro', coords: [-33.4375, -70.6500] },
+      pointB: { label: 'Puente Alto', coords: [-33.6117, -70.5758] },
       lastAlertEmail: null,
       greenboys: [],
       realtimeChannel: null,
@@ -290,6 +277,35 @@
       alertEl.classList.remove('hidden');
       playGentleChime();
       setTimeout(() => { alertEl.classList.add('hidden'); }, 4500);
+    }
+
+    function parseCoords(text) {
+      const m = text.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+      if (m) return [parseFloat(m[1]), parseFloat(m[2])];
+      return null;
+    }
+
+    async function resolveLocation(text) {
+      const clean = (text || '').trim();
+      if (!clean) return null;
+      const direct = parseCoords(clean);
+      if (direct) return direct;
+      for (const [city, coords] of Object.entries(CHILE_CITIES)) {
+        if (clean.toLowerCase().includes(city.toLowerCase())) {
+          // If it's just the city name, return directly; otherwise try geocoding first
+          if (clean.length <= city.length + 8) return coords;
+        }
+      }
+      try {
+        const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?SingleLine=${encodeURIComponent(clean + ', Chile')}&f=json&maxLocations=1&countryCode=CHL`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.candidates && data.candidates.length > 0) {
+          const loc = data.candidates[0].location;
+          return [loc.y, loc.x];
+        }
+      } catch (e) {}
+      return CHILE_CITIES['Santiago'];
     }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
@@ -381,10 +397,10 @@
       document.getElementById('kpiTotal').textContent = state.greenboys.length;
       document.getElementById('kpiDone').textContent = state.doneCount;
 
-      const origin = document.getElementById('selOrigin').value;
-      const dest = document.getElementById('selDest').value;
-      const pA = CHILE_CITIES[origin];
-      const pB = CHILE_CITIES[dest];
+      const origin = document.getElementById('inputOrigin').value.trim() || state.pointA.label;
+      const dest = document.getElementById('inputDest').value.trim() || state.pointB.label;
+      const pA = state.pointA.coords;
+      const pB = state.pointB.coords;
 
       if (map && layerGroup) {
         layerGroup.clearLayers();
@@ -584,8 +600,20 @@
       state.sortBy = e.target.value;
       renderDashboard();
     });
-    document.getElementById('selOrigin').addEventListener('change', renderDashboard);
-    document.getElementById('selDest').addEventListener('change', renderDashboard);
+    async function updateRoutePoints() {
+      const oText = document.getElementById('inputOrigin').value.trim() || 'Santiago Centro';
+      const dText = document.getElementById('inputDest').value.trim() || 'Puente Alto';
+      const cA = await resolveLocation(oText);
+      const cB = await resolveLocation(dText);
+      if (cA) state.pointA = { label: oText, coords: cA };
+      if (cB) state.pointB = { label: dText, coords: cB };
+      renderDashboard();
+      if (map && cA) map.setView(cA, 11);
+    }
+
+    document.getElementById('btnLocatePoints').addEventListener('click', updateRoutePoints);
+    document.getElementById('inputOrigin').addEventListener('change', updateRoutePoints);
+    document.getElementById('inputDest').addEventListener('change', updateRoutePoints);
     document.getElementById('btnZoomRM').addEventListener('click', () => { if (map) map.setView([-33.50, -70.65], 10); });
     document.getElementById('btnZoomChile').addEventListener('click', () => { if (map) map.setView([-33.45, -70.65], 5); });
 
