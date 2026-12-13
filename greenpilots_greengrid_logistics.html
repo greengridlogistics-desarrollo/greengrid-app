@@ -585,6 +585,7 @@
       lng: CHILE_CITIES['Puente Alto'][1],
       gpsMode: 'Comuna base',
       watchId: null,
+      gpsPulseTimer: null,
       activeTrip: null,
       allTrips: [],
       historyFilter: 'Todos',
@@ -1253,35 +1254,11 @@
         state.status = 'available';
         saveLocal();
         await syncDriverToCloud();
-        if (navigator.geolocation) {
-          state.watchId = navigator.geolocation.watchPosition(
-            (pos) => {
-              state.lat = pos.coords.latitude;
-              state.lng = pos.coords.longitude;
-              state.gpsMode = 'GPS Real en vivo';
-              saveLocal();
-              syncDriverToCloud();
-              updateOnlineButtonUI();
-            },
-            () => {
-              const c = CHILE_CITIES[state.city] || CHILE_CITIES['Puente Alto'];
-              state.lat = c[0];
-              state.lng = c[1];
-              state.gpsMode = `Comuna ${state.city}`;
-              saveLocal();
-              syncDriverToCloud();
-              updateOnlineButtonUI();
-            },
-            { enableHighAccuracy: true, timeout: 5000 }
-          );
-        }
+        startGpsTracking();
         showToast('Disponibilidad activada. Enviando ubicación en vivo a la central.');
       } else {
         state.status = 'offline';
-        if (state.watchId !== null && navigator.geolocation) {
-          navigator.geolocation.clearWatch(state.watchId);
-          state.watchId = null;
-        }
+        stopGpsTracking();
         saveLocal();
         await syncDriverToCloud();
         showToast('Te has desconectado.');
@@ -1804,11 +1781,78 @@
         runClientTrackingMode(trackId);
         return;
       }
+
+    function applyGpsPosition(pos) {
+      if (!pos || !pos.coords) return;
+      state.lat = pos.coords.latitude;
+      state.lng = pos.coords.longitude;
+      state.gpsMode = 'GPS Real en vivo';
+      saveLocal();
+      syncDriverToCloud();
+      updateOnlineButtonUI();
+    }
+
+    function handleGpsError() {
+      if (state.gpsMode === 'GPS Real en vivo') return;
+      const c = CHILE_CITIES[state.city] || CHILE_CITIES['Puente Alto'];
+      state.lat = c[0];
+      state.lng = c[1];
+      state.gpsMode = `Comuna ${state.city}`;
+      saveLocal();
+      syncDriverToCloud();
+      updateOnlineButtonUI();
+    }
+
+    function stopGpsTracking() {
+      if (state.watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(state.watchId);
+        state.watchId = null;
+      }
+      if (state.gpsPulseTimer) {
+        clearInterval(state.gpsPulseTimer);
+        state.gpsPulseTimer = null;
+      }
+    }
+
+    function startGpsTracking() {
+      stopGpsTracking();
+      if (!navigator.geolocation || state.status === 'offline') return;
+      navigator.geolocation.getCurrentPosition(applyGpsPosition, handleGpsError, {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 3000
+      });
+      state.watchId = navigator.geolocation.watchPosition(applyGpsPosition, handleGpsError, {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 3000
+      });
+      state.gpsPulseTimer = setInterval(() => {
+        if (state.status === 'offline' || document.hidden) return;
+        navigator.geolocation.getCurrentPosition(applyGpsPosition, () => {}, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 3000
+        });
+      }, 6000);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.currentUser && state.status !== 'offline' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(applyGpsPosition, () => {}, {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 2000
+        });
+      }
+    });
+
       if (state.currentUser) {
         loadOnlineSeconds();
         syncDriverToCloud();
         startPolling();
         loadActiveTrip();
+        if (state.status !== 'offline') startGpsTracking();
       }
       render();
     });
