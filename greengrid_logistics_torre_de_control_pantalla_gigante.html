@@ -864,7 +864,7 @@
     function buildNotifyLinks(g) {
       const cleanPhone = String(g.phone || '').replace(/[^0-9+]/g, '');
       const waPhone = cleanPhone.replace(/^\+/, '');
-      const msg = `Querido GreenPilot ${g.name}, tienes una entrega pendiente en GreenGrid Logistics. Por favor revisa tu plataforma para aceptar: https://greengridlogistics-desarrollo.github.io/greengrid-app/greenpilots_greengrid_logistics.html`;
+      const msg = `Hola ${g.name}, tienes una nueva entrega asignada en GreenGrid Logistics. Por favor ingresa a tu plataforma GreenPilots para revisar los detalles y confirmar el servicio: https://greengridlogistics-desarrollo.github.io/greengrid-app/greenpilots_greengrid_logistics.html`;
       const encMsg = encodeURIComponent(msg);
       return {
         wa: waPhone ? `https://wa.me/${waPhone}?text=${encMsg}` : '',
