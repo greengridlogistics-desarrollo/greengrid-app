@@ -123,13 +123,13 @@
         </div>
         <i data-lucide="users" class="w-7 h-7 text-slate-600"></i>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between">
+      <button id="btnOpenDelivered" type="button" class="text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl px-4 py-3 flex items-center justify-between transition cursor-pointer">
         <div>
-          <p class="text-xs text-slate-400 font-medium">Viajes Entregados</p>
-          <p class="text-2xl sm:text-3xl font-extrabold text-slate-300" id="kpiDone">0</p>
+          <p class="text-xs text-emerald-300 font-semibold flex items-center gap-1">Viajes Entregados <span class="underline">Ver →</span></p>
+          <p class="text-2xl sm:text-3xl font-extrabold text-slate-100" id="kpiDone">0</p>
         </div>
-        <i data-lucide="check-circle-2" class="w-7 h-7 text-slate-600"></i>
-      </div>
+        <i data-lucide="check-circle-2" class="w-7 h-7 text-emerald-500/50"></i>
+      </button>
     </div>
 
     <!-- Main 70/30 Split -->
@@ -151,33 +151,40 @@
             <button id="btnZoomChile" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">Todo Chile</button>
           </div>
         </div>
-        <div id="tvMap" class="w-full rounded-xl overflow-hidden border border-slate-800" style="height: 520px;"></div>
+
+        <!-- Vehicle Color Legend -->
+        <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-300 px-1">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>Moto</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#3b82f6]"></span>Auto</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#06b6d4]"></span>Camioneta</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#8b5cf6]"></span>Furgón</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#f59e0b]"></span>Camión</span>
+          <span class="text-slate-500 ml-auto hidden sm:inline">Pasa el cursor para ver nombre · Haz clic para asignar</span>
+        </div>
+
+        <div id="tvMap" class="w-full rounded-xl overflow-hidden border border-slate-800" style="height: 500px;"></div>
       </div>
 
       <!-- Right ~30% (4 cols): Connected GreenPilots + Quick Assign -->
       <div class="lg:col-span-4 flex flex-col gap-3">
 
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
           <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
             <i data-lucide="map-pin" class="w-4 h-4 text-emerald-400"></i>
-            <span>Nueva Carga (Punto A → Punto B)</span>
+            <span>Ruta Referencia (Punto A → Punto B)</span>
           </h2>
           <div class="space-y-2">
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Punto A (Retiro: dirección exacta o coord. Google)</label>
+              <label class="block text-[11px] text-slate-400 mb-1">Desde (Punto A: dirección o coord. Google)</label>
               <input id="inputOrigin" type="text" value="Santiago Centro" placeholder="Ej: Av. Concha y Toro 1149 o -33.611, -70.575" class="w-full px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
             </div>
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Punto B (Entrega: dirección exacta o coord. Google)</label>
+              <label class="block text-[11px] text-slate-400 mb-1">Hasta (Punto B: dirección o coord. Google)</label>
               <input id="inputDest" type="text" value="Puente Alto" placeholder="Ej: Av. Providencia 1234 o -33.437, -70.650" class="w-full px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
             </div>
             <button id="btnLocatePoints" type="button" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 transition">
               Ubicar Punto A y B en el mapa
             </button>
-          </div>
-          <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Descripción de carga</label>
-            <input id="inputLoadDesc" type="text" value="Cajas / Paquetería" class="w-full px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white" />
           </div>
         </div>
 
@@ -190,13 +197,105 @@
               <option value="vehicle">Por Vehículo</option>
             </select>
           </div>
-          <div id="greenboysList" class="space-y-2 max-h-[360px] overflow-y-auto pr-1"></div>
+          <div id="greenboysList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
         </div>
 
       </div>
     </div>
 
   </section>
+
+  <!-- MODAL: ASIGNAR ENTREGA A GREENPILOT (desde mapa o panel) -->
+  <div id="assignModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-md w-full p-5 shadow-2xl border border-emerald-500/50 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-[11px] text-emerald-400 font-bold uppercase tracking-wider">Asignar Entrega</p>
+          <h3 id="assignPilotTitle" class="text-base font-extrabold text-white">—</h3>
+        </div>
+        <button id="btnCloseAssignModal" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Desde (Punto A — dirección o coord. Google)</label>
+          <input id="modalOrigin" type="text" class="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Hasta (Punto B — dirección o coord. Google)</label>
+          <input id="modalDest" type="text" class="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Descripción de carga</label>
+          <input id="modalDesc" type="text" value="Cajas / Paquetería" class="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Tipo de cliente</label>
+            <select id="modalClientType" class="w-full px-2.5 py-2 text-xs bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Persona Natural">Persona Natural</option>
+              <option value="Empresa">Empresa (pide guía/factura)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Código secreto cliente</label>
+            <div class="flex gap-1">
+              <input id="modalCode" type="text" maxlength="8" class="w-full px-2.5 py-2 text-xs font-mono font-bold bg-slate-950 border border-slate-700 rounded-xl text-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button id="btnGenCode" type="button" class="px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 border border-slate-700">Gen</button>
+            </div>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+          Este código secreto se le entrega al cliente por teléfono; <b>el GreenPilot no lo verá</b> y deberá pedirlo al entregar para cerrar el viaje.
+        </p>
+
+        <button id="btnConfirmAssign" type="button" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md transition">
+          Confirmar y Enviar al GreenPilot
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTORIAL DE VIAJES ENTREGADOS Y EXPORTACIÓN MENSUAL -->
+  <div id="deliveredModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-4xl w-full p-5 shadow-2xl border border-slate-700 space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Historial de Viajes Entregados</h3>
+          <p class="text-xs text-slate-400">Ordenado por correlativo · Filtra y exporta mensualmente</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="filterMonth" type="month" class="px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white" />
+          <button id="btnExportCsv" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Exportar CSV / Excel</span>
+          </button>
+          <button id="btnCloseDelivered" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-auto flex-1 border border-slate-800 rounded-2xl">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-950 text-slate-400 uppercase text-[10px] sticky top-0">
+            <tr>
+              <th class="px-3 py-2.5">#</th>
+              <th class="px-3 py-2.5">Fecha y Hora</th>
+              <th class="px-3 py-2.5">GreenPilot</th>
+              <th class="px-3 py-2.5">Vehículo / Patente</th>
+              <th class="px-3 py-2.5">Ruta (Desde → Hasta)</th>
+              <th class="px-3 py-2.5">Cliente / Respaldo</th>
+            </tr>
+          </thead>
+          <tbody id="deliveredTableBody" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
   <!-- INGRID WELCOME MODAL -->
   <div id="ingridModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -215,7 +314,6 @@
   </div>
 
   <script>
-    // ==================== SUPABASE CONFIG ====================
     const SUPABASE_URL = 'https://ihatkczmyxhjurgpnofo.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_cgqxu7KJsXCx9ra8NjB3rQ_rBUKkC4r';
     const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
@@ -231,6 +329,14 @@
       "Puerto Montt": [-41.4693, -72.9424]
     };
 
+    const VEHICLE_COLORS = {
+      'Moto': '#10b981',
+      'Auto': '#3b82f6',
+      'Camioneta': '#06b6d4',
+      'Furgón': '#8b5cf6',
+      'Camión': '#f59e0b'
+    };
+
     const AUTHORIZED_OPERATORS = {
       'abogado.rodrigohernandez@gmail.com': 'Rodrigo Hernandez',
       'jasinconegui@gmail.com': 'Jorge Sinconegui',
@@ -242,14 +348,30 @@
       soundOn: true,
       filterVehicle: 'Todos',
       sortBy: 'distance',
-      doneCount: 0,
+      deliveredTrips: [],
       pointA: { label: 'Santiago Centro', coords: [-33.4375, -70.6500] },
       pointB: { label: 'Puente Alto', coords: [-33.6117, -70.5758] },
       lastAlertEmail: null,
       greenboys: [],
+      selectedAssignEmail: null,
       realtimeChannel: null,
       pollTimer: null
     };
+
+    function encodeTripMeta(meta) {
+      return 'GGMETA:' + JSON.stringify(meta);
+    }
+
+    function parseTripMeta(raw) {
+      if (raw && raw.startsWith('GGMETA:')) {
+        try { return JSON.parse(raw.slice(7)); } catch (e) {}
+      }
+      return { desc: raw || 'Carga general', clientType: 'Persona Natural', code: '', proofName: '' };
+    }
+
+    function generateDeliveryCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
 
     function playGentleChime() {
       if (!state.soundOn) return;
@@ -291,9 +413,8 @@
       const direct = parseCoords(clean);
       if (direct) return direct;
       for (const [city, coords] of Object.entries(CHILE_CITIES)) {
-        if (clean.toLowerCase().includes(city.toLowerCase())) {
-          // If it's just the city name, return directly; otherwise try geocoding first
-          if (clean.length <= city.length + 8) return coords;
+        if (clean.toLowerCase().includes(city.toLowerCase()) && clean.length <= city.length + 8) {
+          return coords;
         }
       }
       try {
@@ -325,7 +446,6 @@
           return;
         }
         if (gbData) {
-          // Detect newly available GreenPilots since last poll
           const prevAvail = new Set(state.greenboys.filter(g => g.status === 'available').map(g => g.email));
           gbData.forEach(row => {
             if (row.status === 'available' && !prevAvail.has(row.email) && state.greenboys.length > 0) {
@@ -333,13 +453,15 @@
               showBannerAlert(`Nuevo GreenPilot conectado: ${row.name} (${row.vehicle}) — ${row.schedule_start} a ${row.schedule_end}`);
             }
           });
-          // Keep simulated drivers if any
           const sims = state.greenboys.filter(g => g.email && g.email.startsWith('sim-'));
           state.greenboys = [...gbData, ...sims];
           document.getElementById('cloudBadge').textContent = 'Supabase En Vivo';
         }
-        const { data: tripsData } = await sb.from('trips').select('id').eq('stage', 'Entregado');
-        if (tripsData) state.doneCount = tripsData.length;
+        const { data: tripsData } = await sb.from('trips')
+          .select('*')
+          .eq('stage', 'Entregado')
+          .order('created_at', { ascending: true });
+        if (tripsData) state.deliveredTrips = tripsData;
         renderDashboard();
       } catch (e) {
         document.getElementById('cloudBadge').textContent = 'Modo Local';
@@ -357,20 +479,8 @@
       if (!sb || state.realtimeChannel) return;
       try {
         state.realtimeChannel = sb.channel('torre-live')
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'greenboys' }, (payload) => {
-            const row = payload.new;
-            if (row && row.status === 'available') {
-              const prev = state.greenboys.find(g => g.email === row.email);
-              if (!prev || prev.status !== 'available') {
-                state.lastAlertEmail = row.email;
-                showBannerAlert(`Nuevo GreenPilot conectado: ${row.name} (${row.vehicle}) — ${row.schedule_start} a ${row.schedule_end}`);
-              }
-            }
-            fetchCloudData();
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, () => {
-            fetchCloudData();
-          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'greenboys' }, () => fetchCloudData())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, () => fetchCloudData())
           .subscribe();
       } catch (e) {}
     }
@@ -389,13 +499,25 @@
       layerGroup = L.layerGroup().addTo(map);
     }
 
+    window.openAssignModalFor = function(email) {
+      const gb = state.greenboys.find(x => x.email === email);
+      if (!gb) return;
+      state.selectedAssignEmail = email;
+      document.getElementById('assignPilotTitle').textContent = `${gb.name} · ${gb.vehicle} (${gb.plate})`;
+      document.getElementById('modalOrigin').value = document.getElementById('inputOrigin').value.trim() || 'Santiago Centro';
+      document.getElementById('modalDest').value = document.getElementById('inputDest').value.trim() || 'Puente Alto';
+      document.getElementById('modalCode').value = generateDeliveryCode();
+      document.getElementById('assignModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    };
+
     function renderDashboard() {
       const avail = state.greenboys.filter(g => g.status === 'available');
       const route = state.greenboys.filter(g => g.status === 'on_route');
       document.getElementById('kpiAvail').textContent = avail.length;
       document.getElementById('kpiRoute').textContent = route.length;
       document.getElementById('kpiTotal').textContent = state.greenboys.length;
-      document.getElementById('kpiDone').textContent = state.doneCount;
+      document.getElementById('kpiDone').textContent = state.deliveredTrips.length;
 
       const origin = document.getElementById('inputOrigin').value.trim() || state.pointA.label;
       const dest = document.getElementById('inputDest').value.trim() || state.pointB.label;
@@ -408,30 +530,39 @@
         if (pA && pB) {
           routeLine = L.polyline([pA, pB], { color: '#10b981', weight: 3, dashArray: '6, 8', opacity: 0.8 }).addTo(map);
           L.circleMarker(pA, { radius: 8, color: '#ffffff', fillColor: '#10b981', fillOpacity: 1, weight: 2 })
-            .bindPopup(`<b>Punto A (Retiro):</b> ${origin}`).addTo(layerGroup);
+            .bindTooltip(`Punto A: ${origin}`).addTo(layerGroup);
           L.circleMarker(pB, { radius: 8, color: '#ffffff', fillColor: '#3b82f6', fillOpacity: 1, weight: 2 })
-            .bindPopup(`<b>Punto B (Entrega):</b> ${dest}`).addTo(layerGroup);
+            .bindTooltip(`Punto B: ${dest}`).addTo(layerGroup);
         }
 
         state.greenboys.forEach(g => {
           if (g.status === 'offline') return;
           if (state.filterVehicle !== 'Todos' && g.vehicle !== state.filterVehicle) return;
-          const color = g.status === 'available' ? '#10b981' : '#f59e0b';
-          const label = g.status === 'available' ? 'Disponible' : 'En Ruta';
-          L.circleMarker([g.lat, g.lng], {
-            radius: 10, color: '#ffffff', weight: 2.5, fillColor: color, fillOpacity: 1
-          }).bindPopup(`
-            <div style="font-size:12px;">
-              <b>${g.name} (${g.plate})</b><br/>
-              ${g.vehicle} · ${label}<br/>
+          const vColor = VEHICLE_COLORS[g.vehicle] || '#10b981';
+          const statusTxt = g.status === 'available' ? 'Disponible' : 'En Ruta';
+          const marker = L.circleMarker([g.lat, g.lng], {
+            radius: 11,
+            color: g.status === 'on_route' ? '#f59e0b' : '#ffffff',
+            weight: 3,
+            fillColor: vColor,
+            fillOpacity: 1
+          });
+          marker.bindTooltip(`${g.name} · ${g.vehicle}`, { direction: 'top', offset: [0, -8] });
+          marker.bindPopup(`
+            <div style="font-size:12px; min-width:170px;">
+              <b>${g.name}</b> (${g.plate})<br/>
+              <span style="color:${vColor}; font-weight:700;">● ${g.vehicle}</span> · ${statusTxt}<br/>
               Horario: ${g.schedule_start} – ${g.schedule_end}<br/>
-              Docs al día: ${g.docs_valid ? 'Sí' : 'Pendiente'}
+              ${g.status === 'available'
+                ? `<button onclick="openAssignModalFor('${g.email}')" style="margin-top:6px; width:100%; background:#059669; color:#fff; border:none; border-radius:8px; padding:6px 10px; font-weight:700; cursor:pointer;">Asignar Entrega</button>`
+                : `<div style="margin-top:6px; color:#d97706; font-weight:700;">Actualmente en ruta</div>`
+              }
             </div>
-          `).addTo(layerGroup);
+          `);
+          marker.addTo(layerGroup);
         });
       }
 
-      // Render Right Panel List (active drivers: available + on_route)
       let items = state.greenboys
         .filter(g => g.status !== 'offline')
         .filter(g => state.filterVehicle === 'Todos' || g.vehicle === state.filterVehicle)
@@ -454,15 +585,16 @@
       listEl.innerHTML = items.map(g => {
         const isAvail = g.status === 'available';
         const isNew = g.email === state.lastAlertEmail;
+        const vColor = VEHICLE_COLORS[g.vehicle] || '#10b981';
         return `
           <div class="p-3 rounded-xl border ${isNew ? 'border-emerald-400 bg-emerald-950/40 flash-new' : 'border-slate-800 bg-slate-950/70'} flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full ${isAvail ? 'bg-emerald-400' : 'bg-amber-400'} shrink-0"></span>
+                <span class="w-3 h-3 rounded-full shrink-0 border border-white/60" style="background:${vColor}"></span>
                 <p class="text-sm font-bold text-white truncate">${g.name}</p>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">${g.vehicle}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-200 border border-slate-700">${g.vehicle}</span>
               </div>
-              <p class="text-xs text-slate-400 mt-1">Horario: <b class="text-slate-200">${g.schedule_start}–${g.schedule_end}</b> · ${g.distKm.toFixed(1)} km de ${origin}</p>
+              <p class="text-xs text-slate-400 mt-1">Horario: <b class="text-slate-200">${g.schedule_start}–${g.schedule_end}</b> · ${g.distKm.toFixed(1)} km</p>
             </div>
             ${isAvail
               ? `<button type="button" data-email="${g.email}" class="assign-gb shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Asignar</button>`
@@ -473,28 +605,137 @@
       }).join('');
 
       listEl.querySelectorAll('.assign-gb').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const email = btn.dataset.email;
-          const gb = state.greenboys.find(x => x.email === email);
-          if (!gb) return;
-          const desc = document.getElementById('inputLoadDesc').value.trim() || 'Carga general';
-          gb.status = 'on_route';
-          renderDashboard();
-
-          if (sb && !email.startsWith('sim-')) {
-            await sb.from('trips').insert({
-              driver_email: email,
-              origin,
-              dest,
-              description: desc,
-              stage: 'Asignado (ir a Punto A)'
-            });
-            await sb.from('greenboys').update({ status: 'on_route' }).eq('email', email);
-          }
-          showBannerAlert(`Carga asignada a ${gb.name}: ${origin} → ${dest}`);
-        });
+        btn.addEventListener('click', () => openAssignModalFor(btn.dataset.email));
       });
     }
+
+    function renderDeliveredTable() {
+      const monthVal = document.getElementById('filterMonth').value;
+      const driverMap = {};
+      state.greenboys.forEach(g => { driverMap[g.email] = g; });
+
+      const filtered = state.deliveredTrips.filter(t => {
+        if (!monthVal) return true;
+        return (t.created_at || '').slice(0, 7) === monthVal;
+      });
+
+      const tbody = document.getElementById('deliveredTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-slate-500 py-8">No hay viajes entregados en este período.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((t, idx) => {
+        const drv = driverMap[t.driver_email] || {};
+        const meta = parseTripMeta(t.description);
+        const dt = t.created_at ? new Date(t.created_at).toLocaleString('es-CL') : '—';
+        return `
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-3 py-2.5 font-mono font-bold text-emerald-400">#${String(idx + 1).padStart(3, '0')}</td>
+            <td class="px-3 py-2.5 text-slate-300">${dt}</td>
+            <td class="px-3 py-2.5 font-semibold text-white">${drv.name || t.driver_email}</td>
+            <td class="px-3 py-2.5 text-slate-300">${drv.vehicle || '—'} · <span class="font-mono text-xs">${drv.plate || '—'}</span></td>
+            <td class="px-3 py-2.5 text-slate-300">${t.origin} → ${t.dest}</td>
+            <td class="px-3 py-2.5 text-slate-300">
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold">${meta.clientType}</span>
+              ${meta.proofName ? `<span class="block text-[10px] text-emerald-400 mt-0.5">Doc: ${meta.proofName}</span>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('btnOpenDelivered').addEventListener('click', () => {
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      if (!document.getElementById('filterMonth').value) document.getElementById('filterMonth').value = ym;
+      renderDeliveredTable();
+      document.getElementById('deliveredModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('btnCloseDelivered').addEventListener('click', () => {
+      document.getElementById('deliveredModal').classList.add('hidden');
+    });
+
+    document.getElementById('filterMonth').addEventListener('change', renderDeliveredTable);
+
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const monthVal = document.getElementById('filterMonth').value || 'todos';
+      const driverMap = {};
+      state.greenboys.forEach(g => { driverMap[g.email] = g; });
+      const filtered = state.deliveredTrips.filter(t => !document.getElementById('filterMonth').value || (t.created_at || '').slice(0, 7) === document.getElementById('filterMonth').value);
+
+      const rows = [['Correlativo', 'Fecha y Hora', 'GreenPilot', 'Vehiculo', 'Patente', 'Desde (Punto A)', 'Hasta (Punto B)', 'Tipo Cliente', 'Guia/Factura']];
+      filtered.forEach((t, idx) => {
+        const drv = driverMap[t.driver_email] || {};
+        const meta = parseTripMeta(t.description);
+        const dt = t.created_at ? new Date(t.created_at).toLocaleString('es-CL') : '';
+        rows.push([
+          idx + 1,
+          dt,
+          drv.name || t.driver_email,
+          drv.vehicle || '',
+          drv.plate || '',
+          t.origin,
+          t.dest,
+          meta.clientType,
+          meta.proofName || ''
+        ]);
+      });
+
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `greengrid_entregas_${monthVal}.csv`;
+      a.click();
+    });
+
+    document.getElementById('btnCloseAssignModal').addEventListener('click', () => {
+      document.getElementById('assignModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnGenCode').addEventListener('click', () => {
+      document.getElementById('modalCode').value = generateDeliveryCode();
+    });
+
+    document.getElementById('btnConfirmAssign').addEventListener('click', async () => {
+      const email = state.selectedAssignEmail;
+      const gb = state.greenboys.find(x => x.email === email);
+      if (!gb) return;
+      const origin = document.getElementById('modalOrigin').value.trim() || 'Santiago Centro';
+      const dest = document.getElementById('modalDest').value.trim() || 'Puente Alto';
+      const desc = document.getElementById('modalDesc').value.trim() || 'Carga general';
+      const clientType = document.getElementById('modalClientType').value;
+      const code = document.getElementById('modalCode').value.trim() || generateDeliveryCode();
+
+      const packedDesc = encodeTripMeta({ desc, clientType, code, proofName: '' });
+
+      gb.status = 'on_route';
+      document.getElementById('assignModal').classList.add('hidden');
+
+      const cA = await resolveLocation(origin);
+      const cB = await resolveLocation(dest);
+      if (cA) state.pointA = { label: origin, coords: cA };
+      if (cB) state.pointB = { label: dest, coords: cB };
+      document.getElementById('inputOrigin').value = origin;
+      document.getElementById('inputDest').value = dest;
+
+      renderDashboard();
+
+      if (sb && !email.startsWith('sim-')) {
+        await sb.from('trips').insert({
+          driver_email: email,
+          origin,
+          dest,
+          description: packedDesc,
+          stage: 'Asignado (ir a Punto A)'
+        });
+        await sb.from('greenboys').update({ status: 'on_route' }).eq('email', email);
+      }
+      showBannerAlert(`Carga asignada a ${gb.name} · Código cliente: ${code}`);
+    });
 
     document.querySelectorAll('.quick-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -502,6 +743,25 @@
         document.getElementById('loginError').classList.add('hidden');
       });
     });
+
+    function enterTowerDashboard(showIngrid) {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('tvDashboard').classList.remove('hidden');
+      document.getElementById('topControls').classList.remove('hidden');
+      document.getElementById('activeOperatorName').textContent = state.operator.name;
+
+      initMap();
+      fetchCloudData();
+      startRealtime();
+      startPolling();
+      setTimeout(() => map.invalidateSize(), 120);
+
+      if (showIngrid) {
+        document.getElementById('ingridGreeting').textContent =
+          `Hola ${state.operator.name}. La Torre de Control está conectada en vivo para monitorear a los GreenPilots.`;
+        document.getElementById('ingridModal').classList.remove('hidden');
+      }
+    }
 
     document.getElementById('btnLogin').addEventListener('click', () => {
       const email = document.getElementById('inputEmail').value.trim().toLowerCase();
@@ -525,25 +785,6 @@
       enterTowerDashboard(true);
     });
 
-    function enterTowerDashboard(showIngrid) {
-      document.getElementById('loginSection').classList.add('hidden');
-      document.getElementById('tvDashboard').classList.remove('hidden');
-      document.getElementById('topControls').classList.remove('hidden');
-      document.getElementById('activeOperatorName').textContent = state.operator.name;
-
-      initMap();
-      fetchCloudData();
-      startRealtime();
-      startPolling();
-      setTimeout(() => map.invalidateSize(), 120);
-
-      if (showIngrid) {
-        document.getElementById('ingridGreeting').textContent =
-          `Hola ${state.operator.name}. La Torre de Control está conectada en vivo para monitorear a los GreenPilots.`;
-        document.getElementById('ingridModal').classList.remove('hidden');
-      }
-    }
-
     document.getElementById('btnEnterTower').addEventListener('click', () => {
       document.getElementById('ingridModal').classList.add('hidden');
       if (map) setTimeout(() => map.invalidateSize(), 80);
@@ -564,7 +805,7 @@
     });
 
     const SAMPLE_NAMES = ['Diego Morales', 'Valentina Vega', 'Sebastián Díaz', 'Camila Fuentes'];
-    const SAMPLE_VEHICLES = ['Moto', 'Furgón', 'Camioneta', 'Auto'];
+    const SAMPLE_VEHICLES = ['Moto', 'Furgón', 'Camioneta', 'Auto', 'Camión'];
     let simCounter = 0;
 
     document.getElementById('btnSimGreenPilot').addEventListener('click', () => {
@@ -600,6 +841,7 @@
       state.sortBy = e.target.value;
       renderDashboard();
     });
+
     async function updateRoutePoints() {
       const oText = document.getElementById('inputOrigin').value.trim() || 'Santiago Centro';
       const dText = document.getElementById('inputDest').value.trim() || 'Puente Alto';
