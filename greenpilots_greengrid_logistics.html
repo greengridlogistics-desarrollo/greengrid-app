@@ -44,6 +44,35 @@
 
   <main class="flex-1 max-w-md w-full mx-auto px-4 py-5">
 
+    <!-- ==================== CLIENT LIVE TRACKING VIEW (?track=ID) ==================== -->
+    <section id="clientTrackingSection" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl shadow-sm border-2 border-emerald-500/40 p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Seguimiento en Vivo</p>
+            <h2 class="text-lg font-extrabold text-slate-900">Estado de tu Envío</h2>
+          </div>
+          <span id="trackStageBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">Cargando...</span>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2 text-xs">
+          <div><span class="text-slate-500">Ruta:</span> <b id="trackRoute" class="text-slate-900 block mt-0.5">—</b></div>
+          <div class="flex justify-between pt-1.5 border-t border-slate-200"><span class="text-slate-500">Carga:</span><b id="trackDesc" class="text-slate-800">—</b></div>
+          <div class="flex justify-between"><span class="text-slate-500">GreenPilot:</span><b id="trackDriver" class="text-slate-900">—</b></div>
+          <div class="flex justify-between"><span class="text-slate-500">Vehículo / Patente:</span><b id="trackVehicle" class="text-slate-800">—</b></div>
+        </div>
+
+        <div id="trackLocationBox" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-center space-y-2">
+          <p class="text-xs font-bold text-emerald-900">Ubicación actual del GreenPilot</p>
+          <p id="trackCoordsText" class="text-[11px] text-emerald-700 font-mono">Actualizando GPS...</p>
+          <a id="trackMapLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            Ver ubicación en Google Maps
+          </a>
+        </div>
+        <p class="text-[11px] text-slate-400 text-center">Esta página se actualiza automáticamente cada 5 segundos.</p>
+      </div>
+    </section>
+
     <!-- ==================== AUTH SCREEN (LOGIN / CREAR USUARIO) ==================== -->
     <section id="authSection" class="space-y-4">
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 text-center space-y-2">
@@ -224,6 +253,55 @@
         <div id="docsListContainer" class="space-y-2.5"></div>
       </div>
 
+
+      <!-- Datos Bancarios para Transferencias -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+            <i data-lucide="landmark" class="w-4 h-4 text-emerald-600"></i>
+            <span>Datos Bancarios (Transferencias)</span>
+          </h3>
+          <span id="bankSavedBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Pendiente</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">RUT Titular</label>
+            <input id="bankRut" type="text" placeholder="12.345.678-9" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Banco</label>
+            <select id="bankName" class="w-full px-2 py-1.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="">Seleccionar...</option>
+              <option value="BancoEstado">BancoEstado</option>
+              <option value="Banco de Chile">Banco de Chile</option>
+              <option value="Santander">Santander</option>
+              <option value="BCI">BCI</option>
+              <option value="Scotiabank">Scotiabank</option>
+              <option value="Itaú">Itaú</option>
+              <option value="Banco Falabella">Banco Falabella</option>
+              <option value="Tenpo">Tenpo</option>
+              <option value="Mercado Pago">Mercado Pago</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tipo de Cuenta</label>
+            <select id="bankType" class="w-full px-2 py-1.5 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Cuenta Vista / RUT">Cuenta Vista / RUT</option>
+              <option value="Cuenta Corriente">Cuenta Corriente</option>
+              <option value="Cuenta de Ahorro">Cuenta de Ahorro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">N° de Cuenta</label>
+            <input id="bankNumber" type="text" placeholder="Ej: 0012345678" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <button id="btnSaveBank" type="button" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+          Guardar Datos Bancarios
+        </button>
+      </div>
+
       <!-- Availability & GPS -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
         <h3 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
@@ -335,13 +413,20 @@
         <input id="verifyCodeInput" type="text" inputmode="numeric" placeholder="Pide el código al cliente" class="w-full px-3 py-2.5 text-sm font-bold tracking-widest text-center border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         <p class="text-[11px] text-slate-500 mt-1">La central entregó este código al cliente por teléfono.</p>
       </div>
-      <div id="verifyEmpresaBox" class="hidden space-y-1.5">
-        <label class="block text-xs font-bold text-slate-700">Foto Guía de Despacho y/o Factura (Obligatoria)</label>
-        <label class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 text-xs font-bold text-emerald-800 cursor-pointer">
+      <div id="verifyEmpresaBox" class="space-y-1.5">
+        <label id="verifyPhotoTitle" class="block text-xs font-bold text-slate-700">Foto Guía de Despacho / Respaldo</label>
+        <label class="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 text-xs font-bold text-emerald-800 cursor-pointer">
           <i data-lucide="camera" class="w-4 h-4 shrink-0"></i>
           <span id="verifyProofLabel" class="truncate">Tomar o subir foto del documento</span>
           <input id="verifyProofFile" type="file" accept="image/*,.pdf" capture="environment" class="hidden" />
         </label>
+      </div>
+      <div class="space-y-1">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-700">Firma de recepción conforme</label>
+          <button id="btnClearSig" type="button" class="text-[11px] font-bold text-slate-500 hover:text-red-600 underline">Limpiar</button>
+        </div>
+        <canvas id="signatureCanvas" width="320" height="110" class="w-full h-28 bg-slate-50 border border-slate-300 rounded-xl touch-none cursor-crosshair"></canvas>
       </div>
       <div id="verifyError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
       <div class="grid grid-cols-2 gap-2 pt-1">
@@ -757,6 +842,7 @@
           syncDriverToCloud();
           showToast(`Archivo cargado: ${file.name}`);
           updateDocsUI();
+      loadBankUI();
           updateOnlineButtonUI();
         });
 
@@ -1212,19 +1298,99 @@
     });
 
     let pendingProofName = '';
+    let pendingProofDataUrl = '';
+    let hasSignatureDrawn = false;
+
+    const sigCanvas = document.getElementById('signatureCanvas');
+    const sigCtx = sigCanvas.getContext('2d');
+    let sigDrawing = false;
+
+    function clearSignatureCanvas() {
+      sigCtx.fillStyle = '#ffffff';
+      sigCtx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
+      hasSignatureDrawn = false;
+    }
+
+    function getSigPos(e) {
+      const rect = sigCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: (clientX - rect.left) * (sigCanvas.width / rect.width),
+        y: (clientY - rect.top) * (sigCanvas.height / rect.height)
+      };
+    }
+
+    ['mousedown', 'touchstart'].forEach(evt => {
+      sigCanvas.addEventListener(evt, (e) => {
+        e.preventDefault();
+        sigDrawing = true;
+        hasSignatureDrawn = true;
+        const pos = getSigPos(e);
+        sigCtx.beginPath();
+        sigCtx.moveTo(pos.x, pos.y);
+      }, { passive: false });
+    });
+
+    ['mousemove', 'touchmove'].forEach(evt => {
+      sigCanvas.addEventListener(evt, (e) => {
+        if (!sigDrawing) return;
+        e.preventDefault();
+        const pos = getSigPos(e);
+        sigCtx.lineWidth = 2.5;
+        sigCtx.lineCap = 'round';
+        sigCtx.strokeStyle = '#0f172a';
+        sigCtx.lineTo(pos.x, pos.y);
+        sigCtx.stroke();
+      }, { passive: false });
+    });
+
+    ['mouseup', 'mouseleave', 'touchend'].forEach(evt => {
+      sigCanvas.addEventListener(evt, () => { sigDrawing = false; });
+    });
+
+    document.getElementById('btnClearSig').addEventListener('click', clearSignatureCanvas);
+
+    function compressImageFile(file, maxW = 720, quality = 0.62) {
+      return new Promise((resolve) => {
+        if (!file.type.startsWith('image/')) {
+          resolve('');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = () => resolve('');
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+      });
+    }
 
     function openDeliverVerifyModal() {
       if (!state.activeTrip) return;
       const meta = parseTripMeta(state.activeTrip.description);
       const isEmpresa = meta.clientType === 'Empresa';
       pendingProofName = '';
+      pendingProofDataUrl = '';
+      clearSignatureCanvas();
       document.getElementById('verifyClientType').textContent = meta.clientType || 'Persona Natural';
       document.getElementById('verifyDestText').textContent = state.activeTrip.dest || '—';
       document.getElementById('verifyCodeInput').value = '';
       document.getElementById('verifyProofFile').value = '';
-      document.getElementById('verifyProofLabel').textContent = 'Tomar o subir foto del documento';
+      document.getElementById('verifyProofLabel').textContent = isEmpresa ? 'Tomar o subir foto Guía/Factura' : 'Foto de entrega (opcional)';
+      document.getElementById('verifyPhotoTitle').textContent = isEmpresa ? 'Foto Guía de Despacho y/o Factura (Obligatoria)' : 'Foto de entrega (Opcional)';
       document.getElementById('verifyError').classList.add('hidden');
-      document.getElementById('verifyEmpresaBox').classList.toggle('hidden', !isEmpresa);
       document.getElementById('deliverVerifyModal').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     }
@@ -1236,11 +1402,12 @@
     document.getElementById('btnCloseDeliverModal').addEventListener('click', closeDeliverVerifyModal);
     document.getElementById('btnCancelDeliver').addEventListener('click', closeDeliverVerifyModal);
 
-    document.getElementById('verifyProofFile').addEventListener('change', (e) => {
+    document.getElementById('verifyProofFile').addEventListener('change', async (e) => {
       const f = e.target.files && e.target.files[0];
       if (f) {
         pendingProofName = f.name;
         document.getElementById('verifyProofLabel').textContent = f.name;
+        pendingProofDataUrl = await compressImageFile(f);
       }
     });
 
@@ -1267,11 +1434,15 @@
       }
 
       errEl.classList.add('hidden');
+      const sigDataUrl = hasSignatureDrawn ? sigCanvas.toDataURL('image/png') : '';
       const updatedMeta = encodeTripMeta({
+        ...meta,
         desc: meta.desc || 'Carga general',
         clientType: meta.clientType || 'Persona Natural',
         code: meta.code || '',
-        proofName: pendingProofName || ''
+        proofName: pendingProofName || '',
+        proofDataUrl: pendingProofDataUrl || '',
+        sigDataUrl
       });
 
       if (sb) {
@@ -1554,8 +1725,85 @@
       });
     });
 
+
+    function loadBankUI() {
+      const u = state.currentUser;
+      if (!u) return;
+      ensureUserDocs(u);
+      const b = u.docs._bank || {};
+      document.getElementById('bankRut').value = b.rut || '';
+      document.getElementById('bankName').value = b.bank || '';
+      document.getElementById('bankType').value = b.type || 'Cuenta Vista / RUT';
+      document.getElementById('bankNumber').value = b.number || '';
+      const badge = document.getElementById('bankSavedBadge');
+      if (b.rut && b.bank && b.number) {
+        badge.textContent = 'Guardado';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+      } else {
+        badge.textContent = 'Pendiente';
+        badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+      }
+    }
+
+    document.getElementById('btnSaveBank').addEventListener('click', async () => {
+      const u = state.currentUser;
+      if (!u) return;
+      ensureUserDocs(u);
+      u.docs._bank = {
+        rut: document.getElementById('bankRut').value.trim(),
+        bank: document.getElementById('bankName').value,
+        type: document.getElementById('bankType').value,
+        number: document.getElementById('bankNumber').value.trim()
+      };
+      saveLocal();
+      await syncDriverToCloud();
+      loadBankUI();
+      showToast('Datos bancarios guardados para liquidación.');
+    });
+
+    async function runClientTrackingMode(trackId) {
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('driverDashboard').classList.add('hidden');
+      document.getElementById('btnLogoutDriver').classList.add('hidden');
+      document.getElementById('clientTrackingSection').classList.remove('hidden');
+
+      const refreshTrack = async () => {
+        if (!sb) return;
+        try {
+          const { data: trip } = await sb.from('trips').select('*').eq('id', trackId).maybeSingle();
+          if (!trip) {
+            document.getElementById('trackStageBadge').textContent = 'No encontrado';
+            return;
+          }
+          const meta = parseTripMeta(trip.description);
+          const routeStr = [trip.origin, trip.dest, ...(meta.stops || [])].join(' → ');
+          document.getElementById('trackStageBadge').textContent = trip.stage || 'En proceso';
+          document.getElementById('trackRoute').textContent = routeStr;
+          document.getElementById('trackDesc').textContent = meta.desc || 'Paquetería';
+
+          const { data: drv } = await sb.from('greenboys').select('name,vehicle,plate,lat,lng').eq('email', trip.driver_email).maybeSingle();
+          if (drv) {
+            document.getElementById('trackDriver').textContent = drv.name || 'GreenPilot';
+            document.getElementById('trackVehicle').textContent = `${drv.vehicle || ''} · ${drv.plate || ''}`;
+            if (typeof drv.lat === 'number' && typeof drv.lng === 'number') {
+              document.getElementById('trackCoordsText').textContent = `${drv.lat.toFixed(5)}, ${drv.lng.toFixed(5)}`;
+              document.getElementById('trackMapLink').href = `https://maps.google.com/?q=${drv.lat.toFixed(5)},${drv.lng.toFixed(5)}`;
+            }
+          }
+        } catch (e) {}
+      };
+      await refreshTrack();
+      setInterval(refreshTrack, 5000);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
+      const urlParams = new URLSearchParams(window.location.search);
+      const trackId = urlParams.get('track');
+      if (trackId) {
+        runClientTrackingMode(trackId);
+        return;
+      }
       if (state.currentUser) {
         loadOnlineSeconds();
         syncDriverToCloud();
