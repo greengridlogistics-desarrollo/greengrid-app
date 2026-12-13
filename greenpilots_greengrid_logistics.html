@@ -283,6 +283,7 @@
     }
 
     document.getElementById('btnClosePilotWelcome').addEventListener('click', () => {
+      unlockPilotAudio();
       document.getElementById('pilotWelcomeModal').classList.add('hidden');
     });
 
@@ -323,8 +324,63 @@
       watchId: null,
       activeTrip: null,
       docsInitialized: false,
-      pollTimer: null
+      pollTimer: null,
+      lastAlertedTripId: null,
+      alarmInterval: null,
+      audioCtx: null
     };
+
+    function unlockPilotAudio() {
+      try {
+        if (!state.audioCtx) {
+          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function stopTripAlarm() {
+      if (state.alarmInterval) {
+        clearInterval(state.alarmInterval);
+        state.alarmInterval = null;
+      }
+    }
+
+    function playLoudTripAlarm() {
+      stopTripAlarm();
+      unlockPilotAudio();
+      let elapsed = 0;
+      const beepOnce = () => {
+        try {
+          if (!state.audioCtx) return;
+          const now = state.audioCtx.currentTime;
+          [880, 1174.66].forEach((freq, idx) => {
+            const osc = state.audioCtx.createOscillator();
+            const gain = state.audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+            gain.gain.setValueAtTime(0.32, now + idx * 0.16);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.16 + 0.15);
+            osc.connect(gain);
+            gain.connect(state.audioCtx.destination);
+            osc.start(now + idx * 0.16);
+            osc.stop(now + idx * 0.16 + 0.16);
+          });
+          if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+        } catch (e) {}
+      };
+      beepOnce();
+      state.alarmInterval = setInterval(() => {
+        elapsed += 500;
+        if (elapsed >= 5000) {
+          stopTripAlarm();
+          return;
+        }
+        beepOnce();
+      }, 500);
+    }
 
     // Restore session and runtime state from localStorage
     try {
@@ -414,7 +470,13 @@
           .neq('stage', 'Entregado')
           .order('created_at', { ascending: false })
           .limit(1);
-        state.activeTrip = (data && data.length > 0) ? data[0] : null;
+        const incoming = (data && data.length > 0) ? data[0] : null;
+        if (incoming && incoming.id !== state.lastAlertedTripId && incoming.stage && incoming.stage.startsWith('Asignado')) {
+          state.lastAlertedTripId = incoming.id;
+          playLoudTripAlarm();
+          showToast('¡NUEVA CARGA ASIGNADA! Revisa y presiona Aceptar, en ruta.');
+        }
+        state.activeTrip = incoming;
         renderTripBox();
       } catch (e) {}
     }
@@ -607,67 +669,106 @@
       const badge = document.getElementById('tripStageBadge');
       const box = document.getElementById('tripContentBox');
       if (!state.activeTrip) {
+        stopTripAlarm();
         badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
         badge.textContent = 'En espera';
         box.innerHTML = 'Cuando la Torre de Control te asigne una carga cercana, aparecerá aquí con los pasos de retiro y entrega.';
         return;
       }
       const t = state.activeTrip;
-      const cleanQuery = (val) => {
+      const parseCoord = (val) => {
         const m = (val || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
-        return m ? `${m[1]},${m[2]}` : `${val}, Chile`;
+        return m ? `${m[1]},${m[2]}` : null;
       };
-      const qA = encodeURIComponent(cleanQuery(t.origin));
-      const qB = encodeURIComponent(cleanQuery(t.dest));
-      const gmapsA = `https://www.google.com/maps/dir/?api=1&destination=${qA}`;
-      const wazeA = `https://waze.com/ul?q=${qA}&navigate=yes`;
-      const gmapsB = `https://www.google.com/maps/dir/?api=1&destination=${qB}`;
-      const wazeB = `https://waze.com/ul?q=${qB}&navigate=yes`;
+      const buildGmapsUrl = (val) => {
+        const c = parseCoord(val);
+        return `https://maps.google.com/?daddr=${encodeURIComponent(c || (val + ', Chile'))}`;
+      };
+      const buildWazeUrl = (val) => {
+        const c = parseCoord(val);
+        return c
+          ? `https://waze.com/ul?ll=${encodeURIComponent(c)}&navigate=yes`
+          : `https://waze.com/ul?q=${encodeURIComponent(val + ', Chile')}&navigate=yes`;
+      };
 
-      badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+      const gmapsA = buildGmapsUrl(t.origin);
+      const wazeA = buildWazeUrl(t.origin);
+      const gmapsB = buildGmapsUrl(t.dest);
+      const wazeB = buildWazeUrl(t.dest);
+
+      const needsAccept = t.stage && t.stage.startsWith('Asignado');
+
+      badge.className = needsAccept
+        ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 animate-pulse'
+        : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
       badge.textContent = t.stage;
+
       box.innerHTML = `
         <div class="space-y-3 mt-1">
           <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2.5">
             <div>
               <p class="text-[11px] text-slate-500 font-semibold">Punto A (Retiro):</p>
               <p class="text-xs font-bold text-slate-900 mt-0.5">${t.origin}</p>
-              <div class="flex gap-1.5 mt-1.5">
-                <a href="${gmapsA}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-800 text-center">Google Maps A</a>
-                <a href="${wazeA}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold text-sky-800 text-center">Waze A</a>
+              <div class="flex gap-2 mt-1.5">
+                <a href="${gmapsA}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-800 text-center shadow-sm">Google Maps A</a>
+                <a href="${wazeA}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-2 rounded-lg bg-sky-50 border border-sky-300 hover:bg-sky-100 text-xs font-bold text-sky-900 text-center shadow-sm">Waze A</a>
               </div>
             </div>
             <div class="pt-2 border-t border-slate-200">
               <p class="text-[11px] text-slate-500 font-semibold">Punto B (Entrega):</p>
               <p class="text-xs font-bold text-emerald-700 mt-0.5">${t.dest}</p>
-              <div class="flex gap-1.5 mt-1.5">
-                <a href="${gmapsB}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-bold text-slate-800 text-center">Google Maps B</a>
-                <a href="${wazeB}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-sky-50 border border-sky-200 hover:bg-sky-100 text-[11px] font-bold text-sky-800 text-center">Waze B</a>
+              <div class="flex gap-2 mt-1.5">
+                <a href="${gmapsB}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-800 text-center shadow-sm">Google Maps B</a>
+                <a href="${wazeB}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-2 rounded-lg bg-sky-50 border border-sky-300 hover:bg-sky-100 text-xs font-bold text-sky-900 text-center shadow-sm">Waze B</a>
               </div>
             </div>
             <div class="flex justify-between text-xs pt-2 border-t border-slate-200"><span class="text-slate-500">Carga:</span><b class="text-slate-800">${t.description || 'Carga'}</b></div>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btnTripPickup" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 transition">Carga Retirada</button>
-            <button id="btnTripDeliver" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">Marcar Entregado</button>
-          </div>
+
+          ${needsAccept ? `
+            <button id="btnAcceptTrip" type="button" class="w-full py-3.5 px-4 rounded-xl text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-md transition">
+              Aceptar, en ruta
+            </button>
+          ` : `
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnTripPickup" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 transition">Carga Retirada</button>
+              <button id="btnTripDeliver" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition">Marcar Entregado</button>
+            </div>
+          `}
         </div>
       `;
-      document.getElementById('btnTripPickup').addEventListener('click', async () => {
-        state.activeTrip.stage = 'En camino a Punto B';
-        if (sb) await sb.from('trips').update({ stage: 'En camino a Punto B' }).eq('id', state.activeTrip.id);
-        showToast('Estado actualizado: En camino a Punto B');
-        renderTripBox();
-      });
-      document.getElementById('btnTripDeliver').addEventListener('click', async () => {
-        if (sb) await sb.from('trips').update({ stage: 'Entregado' }).eq('id', state.activeTrip.id);
-        state.activeTrip = null;
-        state.status = 'available';
-        saveLocal();
-        await syncDriverToCloud();
-        showToast('¡Viaje entregado! Vuelves a estar disponible.');
-        render();
-      });
+
+      if (needsAccept) {
+        document.getElementById('btnAcceptTrip').addEventListener('click', async () => {
+          stopTripAlarm();
+          state.activeTrip.stage = 'Aceptado, en ruta';
+          state.status = 'on_route';
+          saveLocal();
+          if (sb) {
+            await sb.from('trips').update({ stage: 'Aceptado, en ruta' }).eq('id', state.activeTrip.id);
+            await sb.from('greenboys').update({ status: 'on_route' }).eq('email', state.currentUser.email);
+          }
+          showToast('Notificado a la central: Aceptado, en ruta.');
+          renderTripBox();
+          updateOnlineButtonUI();
+        });
+      } else {
+        document.getElementById('btnTripPickup').addEventListener('click', async () => {
+          state.activeTrip.stage = 'En camino a Punto B';
+          if (sb) await sb.from('trips').update({ stage: 'En camino a Punto B' }).eq('id', state.activeTrip.id);
+          showToast('Estado actualizado: En camino a Punto B');
+          renderTripBox();
+        });
+        document.getElementById('btnTripDeliver').addEventListener('click', async () => {
+          if (sb) await sb.from('trips').update({ stage: 'Entregado' }).eq('id', state.activeTrip.id);
+          state.activeTrip = null;
+          state.status = 'available';
+          saveLocal();
+          await syncDriverToCloud();
+          showToast('¡Viaje entregado! Vuelves a estar disponible.');
+          render();
+        });
+      }
     }
 
     function render() {
@@ -840,6 +941,7 @@
     });
 
     document.getElementById('btnToggleOnline').addEventListener('click', async () => {
+      unlockPilotAudio();
       if (state.status === 'offline') {
         if (!areAllDocsValid()) {
           showToast('Debes subir los 4 documentos vigentes (al día) antes de activarte.');
