@@ -769,7 +769,7 @@
       state.pollTimer = setInterval(() => {
         if (state.currentUser) {
           loadActiveTrip();
-          if (state.status === 'available') syncDriverToCloud();
+          if (state.status === 'available' || state.status === 'assigned' || state.status === 'on_route') syncDriverToCloud();
         }
       }, 5000);
     }
@@ -927,7 +927,7 @@
       const waBox = document.getElementById('whatsappBox');
       const gpsInfo = document.getElementById('gpsInfoText');
 
-      if (state.status === 'available') {
+      if (state.status === 'available' || state.status === 'assigned' || state.status === 'on_route') {
         btn.className = 'relative w-full py-4 px-5 rounded-2xl font-bold text-base shadow-md transition flex items-center justify-center gap-2.5 bg-slate-900 hover:bg-slate-800 text-white';
         btnText.textContent = 'En Línea (Tocar para desconectar)';
         pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
@@ -1171,7 +1171,7 @@
             state.scheduleStart = data.schedule_start || '08:00';
             state.scheduleEnd = data.schedule_end || '20:00';
             state.city = data.city || 'Puente Alto';
-            state.status = data.status === 'available' ? 'available' : 'offline';
+            state.status = ['available', 'assigned', 'on_route'].includes(data.status) ? data.status : 'offline';
           }
         } catch (e) {}
       }
@@ -1621,7 +1621,7 @@
     }
 
     setInterval(() => {
-      if (state.currentUser && (state.status === 'available' || state.status === 'on_route')) {
+      if (state.currentUser && (state.status === 'available' || state.status === 'assigned' || state.status === 'on_route')) {
         state.onlineSecondsToday += 1;
         try { localStorage.setItem(getOnlineTimerKey(), String(state.onlineSecondsToday)); } catch (e) {}
         const el = document.getElementById('kpiPilotOnlineTime');

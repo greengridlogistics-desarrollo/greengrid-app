@@ -17,6 +17,17 @@
       50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.35); }
     }
     .flash-new { animation: flashNew 1.2s ease-in-out 3; }
+    @keyframes pilotBlink {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.9)); }
+      50% { transform: scale(1.22); filter: drop-shadow(0 0 14px rgba(16, 185, 129, 1)); }
+    }
+    @keyframes pilotRing {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .pilot-moving-wrap { position: relative; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+    .pilot-moving-ring { position: absolute; inset: 0; border-radius: 9999px; border: 3px solid #f59e0b; animation: pilotRing 1.3s ease-out infinite; }
+    .pilot-moving-dot { width: 18px; height: 18px; border-radius: 9999px; border: 3px solid #ffffff; animation: pilotBlink 0.9s ease-in-out infinite; }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
@@ -824,6 +835,45 @@
     document.getElementById('modalAmount').addEventListener('input', updateModalMarginPreview);
     document.getElementById('modalClientPrice').addEventListener('input', updateModalMarginPreview);
 
+
+    function createPinIcon(letter, fillColor) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">
+        <path d="M16 0C7.163 0 0 7.163 0 16c0 11.2 16 26 16 26s16-14.8 16-26C32 7.163 24.837 0 16 0z" fill="${fillColor}" stroke="#ffffff" stroke-width="2"/>
+        <circle cx="16" cy="15" r="7.5" fill="#7f1d1d"/>
+        <text x="16" y="19" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800" font-family="sans-serif">${letter}</text>
+      </svg>`;
+      return L.divIcon({
+        html: svg,
+        className: '',
+        iconSize: [32, 42],
+        iconAnchor: [16, 42],
+        tooltipAnchor: [0, -36]
+      });
+    }
+
+    function createMovingPilotIcon(vColor) {
+      return L.divIcon({
+        html: `<div class="pilot-moving-wrap"><div class="pilot-moving-ring"></div><div class="pilot-moving-dot" style="background:${vColor};"></div></div>`,
+        className: '',
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
+        tooltipAnchor: [0, -14]
+      });
+    }
+
+    function buildNotifyLinks(g) {
+      const cleanPhone = String(g.phone || '').replace(/[^0-9+]/g, '');
+      const waPhone = cleanPhone.replace(/^\+/, '');
+      const msg = `Querido GreenPilot ${g.name}, tienes una entrega pendiente en GreenGrid Logistics. Por favor revisa tu plataforma para aceptar: https://greengridlogistics-desarrollo.github.io/greengrid-app/greenpilots_greengrid_logistics.html`;
+      const encMsg = encodeURIComponent(msg);
+      return {
+        wa: waPhone ? `https://wa.me/${waPhone}?text=${encMsg}` : '',
+        sms: cleanPhone ? `sms:${cleanPhone}?body=${encMsg}` : '',
+        tel: cleanPhone ? `tel:${cleanPhone}` : '',
+        mail: g.email ? `mailto:${encodeURIComponent(g.email)}?subject=${encodeURIComponent('Entrega pendiente GreenGrid Logistics')}&body=${encMsg}` : ''
+      };
+    }
+
     function renderDashboard() {
       const avail = state.greenboys.filter(g => g.status === 'available');
       const route = state.greenboys.filter(g => g.status === 'on_route');
@@ -841,10 +891,10 @@
         layerGroup.clearLayers();
         if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
         if (pA && pB) {
-          routeLine = L.polyline([pA, pB], { color: '#10b981', weight: 3, dashArray: '6, 8', opacity: 0.8 }).addTo(map);
-          L.circleMarker(pA, { radius: 8, color: '#ffffff', fillColor: '#10b981', fillOpacity: 1, weight: 2 })
+          routeLine = L.polyline([pA, pB], { color: '#dc2626', weight: 3, dashArray: '6, 8', opacity: 0.85 }).addTo(map);
+          L.marker(pA, { icon: createPinIcon('A', '#dc2626') })
             .bindTooltip(`Punto A: ${origin}`).addTo(layerGroup);
-          L.circleMarker(pB, { radius: 8, color: '#ffffff', fillColor: '#3b82f6', fillOpacity: 1, weight: 2 })
+          L.marker(pB, { icon: createPinIcon('B', '#e11d48') })
             .bindTooltip(`Punto B: ${dest}`).addTo(layerGroup);
         }
 
@@ -852,14 +902,18 @@
           if (g.status === 'offline') return;
           if (state.filterVehicle !== 'Todos' && g.vehicle !== state.filterVehicle) return;
           const vColor = VEHICLE_COLORS[g.vehicle] || '#10b981';
-          const statusTxt = g.status === 'available' ? 'Disponible' : 'En Ruta';
-          const marker = L.circleMarker([g.lat, g.lng], {
-            radius: 11,
-            color: g.status === 'on_route' ? '#f59e0b' : '#ffffff',
-            weight: 3,
-            fillColor: vColor,
-            fillOpacity: 1
-          });
+          const isAssigned = g.status === 'assigned';
+          const isOnRoute = g.status === 'on_route';
+          const statusTxt = g.status === 'available' ? 'Disponible' : isAssigned ? 'Esperando aceptación' : 'En Ruta (moviéndose)';
+          const marker = isOnRoute
+            ? L.marker([g.lat, g.lng], { icon: createMovingPilotIcon(vColor) })
+            : L.circleMarker([g.lat, g.lng], {
+                radius: 11,
+                color: isAssigned ? '#f59e0b' : '#ffffff',
+                weight: 3,
+                fillColor: vColor,
+                fillOpacity: 1
+              });
           marker.bindTooltip(`${g.name} · ${g.vehicle}`, { direction: 'top', offset: [0, -8] });
           marker.bindPopup(`
             <div style="font-size:12px; min-width:170px;">
@@ -928,12 +982,24 @@
                   <button type="button" onclick="copyTrackingLink('${activeTrip.id}')" class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/40 text-sky-300 border border-sky-500/30 transition">Copiar Link Cliente</button>
                   <span class="text-[10px] text-slate-400 truncate max-w-[180px]">${[activeTrip.origin, activeTrip.dest, ...(tripMeta.stops || [])].join(' → ')}</span>
                 </div>
+                ${g.status === 'assigned' || (activeTrip.stage && activeTrip.stage.startsWith('Asignado')) ? (() => {
+                  const nl = buildNotifyLinks(g);
+                  return `<div class="mt-1.5 flex flex-wrap items-center gap-1">
+                    ${nl.wa ? `<a href="${nl.wa}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border border-emerald-500/40">WhatsApp</a>` : ''}
+                    ${nl.sms ? `<a href="${nl.sms}" class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 border border-sky-500/40">SMS</a>` : ''}
+                    ${nl.mail ? `<a href="${nl.mail}" class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40">Correo</a>` : ''}
+                    ${nl.tel ? `<a href="${nl.tel}" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40">Llamar</a>` : ''}
+                  </div>`;
+                })() : ''}
               ` : ''}
             </div>
             ${isAvail
               ? `<button type="button" data-email="${g.email}" class="assign-gb shrink-0 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Asignar</button>`
               : `<div class="shrink-0 flex flex-col items-end gap-1.5">
-                  <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[11px] font-bold">En Ruta</span>
+                  ${g.status === 'assigned' || (activeTrip && activeTrip.stage && activeTrip.stage.startsWith('Asignado'))
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[11px] font-bold animate-pulse">Esperando aceptación</span>`
+                    : `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold">En Ruta</span>`
+                  }
                   ${activeTrip ? `<button type="button" data-email="${g.email}" class="cancel-trip-gb px-2.5 py-1 rounded-lg bg-red-600/90 hover:bg-red-500 text-white text-[11px] font-bold transition">Cancelar Entrega</button>` : ''}
                 </div>`
             }
@@ -1083,7 +1149,7 @@
       const clientPrice = Number(document.getElementById('modalClientPrice').value) || 0;
       const packedDesc = encodeTripMeta({ desc, clientType, code, amount, clientPrice, stops, proofName: '' });
 
-      gb.status = 'on_route';
+      gb.status = 'assigned';
       document.getElementById('assignModal').classList.add('hidden');
 
       const cA = await resolveLocation(origin);
@@ -1103,7 +1169,7 @@
           description: packedDesc,
           stage: 'Asignado (ir a Punto A)'
         });
-        await sb.from('greenboys').update({ status: 'on_route' }).eq('email', email);
+        await sb.from('greenboys').update({ status: 'assigned' }).eq('email', email);
       }
       showBannerAlert(`Carga asignada a ${gb.name} · Código cliente: ${code}`);
     });
