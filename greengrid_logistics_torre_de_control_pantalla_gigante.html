@@ -260,7 +260,8 @@
       doneCount: 0,
       lastAlertEmail: null,
       greenboys: [],
-      realtimeChannel: null
+      realtimeChannel: null,
+      pollTimer: null
     };
 
     function playGentleChime() {
@@ -303,8 +304,22 @@
       if (!sb) return;
       try {
         const { data: gbData, error } = await sb.from('greenboys').select('*');
-        if (!error && gbData) {
-          state.greenboys = gbData;
+        if (error) {
+          document.getElementById('cloudBadge').textContent = 'Error Supabase';
+          return;
+        }
+        if (gbData) {
+          // Detect newly available GreenPilots since last poll
+          const prevAvail = new Set(state.greenboys.filter(g => g.status === 'available').map(g => g.email));
+          gbData.forEach(row => {
+            if (row.status === 'available' && !prevAvail.has(row.email) && state.greenboys.length > 0) {
+              state.lastAlertEmail = row.email;
+              showBannerAlert(`Nuevo GreenPilot conectado: ${row.name} (${row.vehicle}) — ${row.schedule_start} a ${row.schedule_end}`);
+            }
+          });
+          // Keep simulated drivers if any
+          const sims = state.greenboys.filter(g => g.email && g.email.startsWith('sim-'));
+          state.greenboys = [...gbData, ...sims];
           document.getElementById('cloudBadge').textContent = 'Supabase En Vivo';
         }
         const { data: tripsData } = await sb.from('trips').select('id').eq('stage', 'Entregado');
@@ -313,6 +328,13 @@
       } catch (e) {
         document.getElementById('cloudBadge').textContent = 'Modo Local';
       }
+    }
+
+    function startPolling() {
+      if (state.pollTimer) clearInterval(state.pollTimer);
+      state.pollTimer = setInterval(() => {
+        if (state.operator) fetchCloudData();
+      }, 4000);
     }
 
     function startRealtime() {
@@ -483,6 +505,11 @@
 
       err.classList.add('hidden');
       state.operator = { email, name: AUTHORIZED_OPERATORS[email] };
+      try { localStorage.setItem('gg_torre_operator_v1', JSON.stringify(state.operator)); } catch (e) {}
+      enterTowerDashboard(true);
+    });
+
+    function enterTowerDashboard(showIngrid) {
       document.getElementById('loginSection').classList.add('hidden');
       document.getElementById('tvDashboard').classList.remove('hidden');
       document.getElementById('topControls').classList.remove('hidden');
@@ -491,12 +518,15 @@
       initMap();
       fetchCloudData();
       startRealtime();
+      startPolling();
       setTimeout(() => map.invalidateSize(), 120);
 
-      document.getElementById('ingridGreeting').textContent =
-        `Hola ${state.operator.name}. La Torre de Control está conectada en vivo para monitorear a los GreenPilots.`;
-      document.getElementById('ingridModal').classList.remove('hidden');
-    });
+      if (showIngrid) {
+        document.getElementById('ingridGreeting').textContent =
+          `Hola ${state.operator.name}. La Torre de Control está conectada en vivo para monitorear a los GreenPilots.`;
+        document.getElementById('ingridModal').classList.remove('hidden');
+      }
+    }
 
     document.getElementById('btnEnterTower').addEventListener('click', () => {
       document.getElementById('ingridModal').classList.add('hidden');
@@ -505,6 +535,8 @@
 
     document.getElementById('btnLogout').addEventListener('click', () => {
       state.operator = null;
+      try { localStorage.removeItem('gg_torre_operator_v1'); } catch (e) {}
+      if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
       document.getElementById('tvDashboard').classList.add('hidden');
       document.getElementById('topControls').classList.add('hidden');
       document.getElementById('loginSection').classList.remove('hidden');
@@ -559,6 +591,16 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
+      try {
+        const savedOp = localStorage.getItem('gg_torre_operator_v1');
+        if (savedOp) {
+          const op = JSON.parse(savedOp);
+          if (op && op.email && AUTHORIZED_OPERATORS[op.email]) {
+            state.operator = op;
+            enterTowerDashboard(false);
+          }
+        }
+      } catch (e) {}
     });
   </script>
 </body>
