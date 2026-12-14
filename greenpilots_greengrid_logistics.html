@@ -1123,6 +1123,30 @@
       document.getElementById('tabAuthLogin').className = 'py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
     });
 
+    ['loginEmail', 'loginPass'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('btnDoLogin').click();
+          }
+        });
+      }
+    });
+
+    ['regName', 'regPhone', 'regPlate', 'regEmail', 'regPass'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('btnDoRegister').click();
+          }
+        });
+      }
+    });
+
     document.getElementById('btnDoRegister').addEventListener('click', async () => {
       const name = document.getElementById('regName').value.trim();
       const phone = document.getElementById('regPhone').value.trim();
