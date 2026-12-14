@@ -139,7 +139,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-700 mb-1">Crear contraseña</label>
-            <input id="regPass" type="password" placeholder="Mínimo 4 caracteres" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input id="regPass" type="password" placeholder="Mínimo 6 caracteres" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
           <div id="regError" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
           <button id="btnDoRegister" type="button" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
@@ -703,7 +703,7 @@
           phone: u.phone || '',
           plate: u.plate,
           vehicle: u.vehicle,
-          pass: u.pass,
+          pass: 'auth-managed',
           status: state.status,
           schedule_start: state.scheduleStart,
           schedule_end: state.scheduleEnd,
@@ -1132,26 +1132,67 @@
       const pass = document.getElementById('regPass').value;
       const err = document.getElementById('regError');
 
-      if (!name || !email || pass.length < 4 || !plate) {
-        err.textContent = 'Completa nombre, patente, correo y contraseña (mín. 4 caracteres).';
+      if (!name || !email || pass.length < 6 || !plate) {
+        err.textContent = 'Completa nombre, patente, correo y contraseña (mín. 6 caracteres).';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (!sb) {
+        err.textContent = 'Error de conexión con Supabase.';
         err.classList.remove('hidden');
         return;
       }
 
       err.classList.add('hidden');
-      const newUser = { name, phone, plate, vehicle, email, pass, docs: {} };
-      ensureUserDocs(newUser);
-      const idx = state.users.findIndex(u => u.email === email);
-      if (idx >= 0) state.users[idx] = newUser; else state.users.push(newUser);
-      state.currentUser = newUser;
-      saveLocal();
-      await syncDriverToCloud();
-      startPolling();
-      loadActiveTrip();
-      showToast(`¡Bienvenido a GreenPilots, ${name}!`);
-      render();
-      loadOnlineSeconds();
-      showPilotWelcomeModal(name);
+      const btn = document.getElementById('btnDoRegister');
+      btn.disabled = true;
+      btn.textContent = 'Creando cuenta...';
+
+      try {
+        const { data: authData, error: authErr } = await sb.auth.signUp({
+          email,
+          password: pass,
+          options: { data: { name, phone, plate, vehicle } }
+        });
+
+        if (authErr) {
+          err.textContent = authErr.message.includes('already registered')
+            ? 'Este correo ya está registrado. Inicia sesión en "Iniciar Sesión".'
+            : authErr.message;
+          err.classList.remove('hidden');
+          return;
+        }
+
+        const newUser = { name, phone, plate, vehicle, email, docs: {} };
+        ensureUserDocs(newUser);
+        const idx = state.users.findIndex(u => u.email === email);
+        if (idx >= 0) state.users[idx] = newUser; else state.users.push(newUser);
+
+        if (!authData.session) {
+          saveLocal();
+          showToast('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.');
+          document.getElementById('tabAuthLogin').click();
+          document.getElementById('loginEmail').value = email;
+          return;
+        }
+
+        state.currentUser = newUser;
+        saveLocal();
+        await syncDriverToCloud();
+        startPolling();
+        loadActiveTrip();
+        if (state.status !== 'offline') startGpsTracking();
+        showToast(`¡Bienvenido a GreenPilots, ${name}!`);
+        render();
+        loadOnlineSeconds();
+        showPilotWelcomeModal(name);
+      } catch (e) {
+        err.textContent = 'Error al crear cuenta. Intenta nuevamente.';
+        err.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Crear mi cuenta de Conductor';
+      }
     });
 
     document.getElementById('btnDoLogin').addEventListener('click', async () => {
@@ -1159,14 +1200,36 @@
       const pass = document.getElementById('loginPass').value;
       const err = document.getElementById('loginError');
 
-      let found = null;
-      if (sb) {
+      if (!email || !pass) {
+        err.textContent = 'Ingresa tu correo y contraseña.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (!sb) {
+        err.textContent = 'Error de conexión con Supabase.';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('btnDoLogin');
+      btn.disabled = true;
+      btn.textContent = 'Ingresando...';
+
+      try {
+        const { data: authData, error: authErr } = await sb.auth.signInWithPassword({ email, password: pass });
+        if (authErr || !authData?.user) {
+          err.textContent = 'Correo o contraseña incorrectos (si eres nuevo, usa "Crear Usuario").';
+          err.classList.remove('hidden');
+          return;
+        }
+
+        let found = null;
         try {
           const { data } = await sb.from('greenboys').select('*').eq('email', email).maybeSingle();
-          if (data && data.pass === pass) {
+          if (data) {
             found = {
               name: data.name, phone: data.phone, plate: data.plate,
-              vehicle: data.vehicle, email: data.email, pass: data.pass,
+              vehicle: data.vehicle, email: data.email,
               docs: data.docs_json || {}
             };
             state.scheduleStart = data.schedule_start || '08:00';
@@ -1175,35 +1238,47 @@
             state.status = ['available', 'assigned', 'on_route'].includes(data.status) ? data.status : 'offline';
           }
         } catch (e) {}
-      }
-      if (!found) {
-        found = state.users.find(u => u.email === email && u.pass === pass);
-      }
 
-      if (!found) {
-        err.textContent = 'Correo o contraseña incorrectos (si eres nuevo, usa "Crear Usuario").';
+        if (!found) {
+          const localMatch = state.users.find(u => u.email === email);
+          const meta = authData.user.user_metadata || {};
+          found = localMatch || {
+            name: meta.name || email.split('@')[0],
+            phone: meta.phone || '',
+            plate: meta.plate || 'PENDIENTE',
+            vehicle: meta.vehicle || 'Camioneta',
+            email,
+            docs: {}
+          };
+        }
+
+        err.classList.add('hidden');
+        state.currentUser = found;
+        saveLocal();
+        await syncDriverToCloud();
+        startPolling();
+        loadActiveTrip();
+        if (state.status !== 'offline') startGpsTracking();
+        showToast(`Hola ${found.name}, sesión iniciada.`);
+        render();
+        loadOnlineSeconds();
+        showPilotWelcomeModal(found.name);
+      } catch (e) {
+        err.textContent = 'Error al iniciar sesión. Intenta nuevamente.';
         err.classList.remove('hidden');
-        return;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Entrar a mi cuenta';
       }
-      err.classList.add('hidden');
-      state.currentUser = found;
-      saveLocal();
-      await syncDriverToCloud();
-      startPolling();
-      loadActiveTrip();
-      showToast(`Hola ${found.name}, sesión iniciada.`);
-      render();
-      loadOnlineSeconds();
-      showPilotWelcomeModal(found.name);
     });
 
     document.getElementById('btnLogoutDriver').addEventListener('click', async () => {
-      if (state.watchId !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(state.watchId);
-        state.watchId = null;
-      }
+      stopGpsTracking();
       state.status = 'offline';
       await syncDriverToCloud();
+      if (sb) {
+        try { await sb.auth.signOut(); } catch (e) {}
+      }
       state.currentUser = null;
       saveLocal();
       render();
@@ -1773,15 +1848,6 @@
       setInterval(refreshTrack, 5000);
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      if (window.lucide) lucide.createIcons();
-      const urlParams = new URLSearchParams(window.location.search);
-      const trackId = urlParams.get('track');
-      if (trackId) {
-        runClientTrackingMode(trackId);
-        return;
-      }
-
     function applyGpsPosition(pos) {
       if (!pos || !pos.coords) return;
       state.lat = pos.coords.latitude;
@@ -1847,9 +1913,53 @@
       }
     });
 
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (window.lucide) lucide.createIcons();
+      const urlParams = new URLSearchParams(window.location.search);
+      const trackId = urlParams.get('track');
+      if (trackId) {
+        runClientTrackingMode(trackId);
+        return;
+      }
+
+      if (sb) {
+        try {
+          const { data: { session } } = await sb.auth.getSession();
+          if (session && session.user && session.user.email) {
+            const email = session.user.email.toLowerCase();
+            const { data } = await sb.from('greenboys').select('*').eq('email', email).maybeSingle();
+            if (data) {
+              state.currentUser = {
+                name: data.name, phone: data.phone, plate: data.plate,
+                vehicle: data.vehicle, email: data.email,
+                docs: data.docs_json || {}
+              };
+              state.scheduleStart = data.schedule_start || '08:00';
+              state.scheduleEnd = data.schedule_end || '20:00';
+              state.city = data.city || 'Puente Alto';
+              state.status = ['available', 'assigned', 'on_route'].includes(data.status) ? data.status : 'offline';
+            } else if (!state.currentUser || state.currentUser.email !== email) {
+              const meta = session.user.user_metadata || {};
+              state.currentUser = {
+                name: meta.name || email.split('@')[0],
+                phone: meta.phone || '',
+                plate: meta.plate || 'PENDIENTE',
+                vehicle: meta.vehicle || 'Camioneta',
+                email,
+                docs: {}
+              };
+            }
+            saveLocal();
+          } else {
+            state.currentUser = null;
+            saveLocal();
+          }
+        } catch (e) {}
+      }
+
       if (state.currentUser) {
         loadOnlineSeconds();
-        syncDriverToCloud();
+        await syncDriverToCloud();
         startPolling();
         loadActiveTrip();
         if (state.status !== 'offline') startGpsTracking();

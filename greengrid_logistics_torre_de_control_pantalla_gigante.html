@@ -91,9 +91,9 @@
           <input id="inputEmail" type="email" placeholder="tu@gmail.com" class="w-full px-3.5 py-2.5 text-sm bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Clave de acceso</label>
-          <input id="inputPin" type="password" value="greengrid2026" class="w-full px-3.5 py-2.5 text-sm bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          <p class="text-[11px] text-slate-500 mt-1">Clave demo: <span class="font-mono text-slate-300">greengrid2026</span></p>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Contraseña</label>
+          <input id="inputPin" type="password" placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm bg-slate-950 border border-slate-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Ingresa con tu cuenta autorizada en Supabase Auth.</p>
         </div>
         <div id="loginError" class="hidden text-xs font-semibold text-red-400 bg-red-950/60 border border-red-800 rounded-xl px-3 py-2"></div>
         <button id="btnLogin" type="button" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md transition">
@@ -1324,26 +1324,57 @@
       }
     }
 
-    document.getElementById('btnLogin').addEventListener('click', () => {
+    document.getElementById('btnLogin').addEventListener('click', async () => {
       const email = document.getElementById('inputEmail').value.trim().toLowerCase();
-      const pin = document.getElementById('inputPin').value.trim();
+      const password = document.getElementById('inputPin').value;
       const err = document.getElementById('loginError');
 
-      if (!AUTHORIZED_OPERATORS[email]) {
-        err.textContent = 'Acceso denegado: correo no autorizado en Torre de Control.';
+      if (!email || !password) {
+        err.textContent = 'Ingresa tu correo y contraseña.';
         err.classList.remove('hidden');
         return;
       }
-      if (pin !== 'greengrid2026') {
-        err.textContent = 'Clave incorrecta.';
+      if (!sb) {
+        err.textContent = 'Error de conexión con Supabase.';
         err.classList.remove('hidden');
         return;
       }
 
-      err.classList.add('hidden');
-      state.operator = { email, name: AUTHORIZED_OPERATORS[email] };
-      try { localStorage.setItem('gg_torre_operator_v1', JSON.stringify(state.operator)); } catch (e) {}
-      enterTowerDashboard(true);
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true;
+      btn.textContent = 'Verificando acceso...';
+
+      try {
+        const { data: authData, error: authErr } = await sb.auth.signInWithPassword({ email, password });
+        if (authErr || !authData?.user) {
+          err.textContent = 'Correo o contraseña incorrectos.';
+          err.classList.remove('hidden');
+          return;
+        }
+
+        let isAdmin = Boolean(AUTHORIZED_OPERATORS[email]);
+        if (!isAdmin) {
+          const { data: adminRow } = await sb.from('admins').select('email').eq('email', email).maybeSingle();
+          isAdmin = Boolean(adminRow);
+        }
+        if (!isAdmin) {
+          await sb.auth.signOut();
+          err.textContent = 'Acceso denegado: correo no autorizado en Torre de Control.';
+          err.classList.remove('hidden');
+          return;
+        }
+
+        err.classList.add('hidden');
+        state.operator = { email, name: AUTHORIZED_OPERATORS[email] || email };
+        try { localStorage.setItem('gg_torre_operator_v1', JSON.stringify(state.operator)); } catch (e) {}
+        enterTowerDashboard(true);
+      } catch (e) {
+        err.textContent = 'Error al iniciar sesión. Intenta nuevamente.';
+        err.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ingresar a Pantalla Gigante';
+      }
     });
 
     document.getElementById('btnEnterTower').addEventListener('click', () => {
@@ -1351,10 +1382,17 @@
       if (map) setTimeout(() => map.invalidateSize(), 80);
     });
 
-    document.getElementById('btnLogout').addEventListener('click', () => {
+    document.getElementById('btnLogout').addEventListener('click', async () => {
       state.operator = null;
       try { localStorage.removeItem('gg_torre_operator_v1'); } catch (e) {}
       if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+      if (sb && state.realtimeChannel) {
+        try { sb.removeChannel(state.realtimeChannel); } catch (e) {}
+        state.realtimeChannel = null;
+      }
+      if (sb) {
+        try { await sb.auth.signOut(); } catch (e) {}
+      }
       document.getElementById('tvDashboard').classList.add('hidden');
       document.getElementById('topControls').classList.add('hidden');
       document.getElementById('loginSection').classList.remove('hidden');
@@ -1420,17 +1458,27 @@
     document.getElementById('btnZoomRM').addEventListener('click', () => { if (map) map.setView([-33.50, -70.65], 10); });
     document.getElementById('btnZoomChile').addEventListener('click', () => { if (map) map.setView([-33.45, -70.65], 5); });
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       if (window.lucide) lucide.createIcons();
+      if (!sb) return;
       try {
-        const savedOp = localStorage.getItem('gg_torre_operator_v1');
-        if (savedOp) {
-          const op = JSON.parse(savedOp);
-          if (op && op.email && AUTHORIZED_OPERATORS[op.email]) {
-            state.operator = op;
-            enterTowerDashboard(false);
+        const { data: { session } } = await sb.auth.getSession();
+        if (session && session.user && session.user.email) {
+          const email = session.user.email.toLowerCase();
+          let isAdmin = Boolean(AUTHORIZED_OPERATORS[email]);
+          if (!isAdmin) {
+            const { data: adminRow } = await sb.from('admins').select('email').eq('email', email).maybeSingle();
+            isAdmin = Boolean(adminRow);
           }
+          if (isAdmin) {
+            state.operator = { email, name: AUTHORIZED_OPERATORS[email] || email };
+            try { localStorage.setItem('gg_torre_operator_v1', JSON.stringify(state.operator)); } catch (e) {}
+            enterTowerDashboard(false);
+            return;
+          }
+          await sb.auth.signOut();
         }
+        localStorage.removeItem('gg_torre_operator_v1');
       } catch (e) {}
     });
   </script>
