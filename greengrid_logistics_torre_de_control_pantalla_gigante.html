@@ -117,27 +117,27 @@
 
     <!-- Top KPI Strip -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between">
+      <button id="btnOpenAvail" type="button" class="text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl px-4 py-3 flex items-center justify-between transition cursor-pointer">
         <div>
-          <p class="text-xs text-slate-400 font-medium">GreenPilots Disponibles</p>
+          <p class="text-xs text-emerald-400 font-semibold flex items-center gap-1">GreenPilots Disponibles <span class="underline">Ver →</span></p>
           <p class="text-2xl sm:text-3xl font-extrabold text-emerald-400" id="kpiAvail">0</p>
         </div>
         <i data-lucide="radio" class="w-7 h-7 text-emerald-500/40"></i>
-      </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between">
+      </button>
+      <button id="btnOpenRoute" type="button" class="text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-amber-500/50 rounded-2xl px-4 py-3 flex items-center justify-between transition cursor-pointer">
         <div>
-          <p class="text-xs text-slate-400 font-medium">En Ruta (Punto A→B)</p>
+          <p class="text-xs text-amber-400 font-semibold flex items-center gap-1">En Ruta (Punto A→B) <span class="underline">Ver →</span></p>
           <p class="text-2xl sm:text-3xl font-extrabold text-amber-400" id="kpiRoute">0</p>
         </div>
         <i data-lucide="navigation" class="w-7 h-7 text-amber-500/40"></i>
-      </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between">
+      </button>
+      <button id="btnOpenTotal" type="button" class="text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-slate-500 rounded-2xl px-4 py-3 flex items-center justify-between transition cursor-pointer">
         <div>
-          <p class="text-xs text-slate-400 font-medium">Registrados Totales</p>
+          <p class="text-xs text-slate-300 font-semibold flex items-center gap-1">Registrados Totales <span class="underline">Ver →</span></p>
           <p class="text-2xl sm:text-3xl font-extrabold text-white" id="kpiTotal">0</p>
         </div>
         <i data-lucide="users" class="w-7 h-7 text-slate-600"></i>
-      </div>
+      </button>
       <button id="btnOpenDelivered" type="button" class="text-left bg-slate-900 hover:bg-slate-800/90 border border-slate-800 hover:border-emerald-500/50 rounded-2xl px-4 py-3 flex items-center justify-between transition cursor-pointer">
         <div>
           <p class="text-xs text-emerald-300 font-semibold flex items-center gap-1">Viajes Entregados <span class="underline">Ver →</span></p>
@@ -299,6 +299,35 @@
         <button id="btnConfirmAssign" type="button" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md transition">
           Confirmar y Enviar al GreenPilot
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PLANILLA DINÁMICA DE KPI (DISPONIBLES / EN RUTA / REGISTRADOS) -->
+  <div id="kpiListModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-white rounded-3xl max-w-5xl w-full p-5 shadow-2xl border border-slate-700 space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 id="kpiModalTitle" class="text-lg font-extrabold text-white">Planilla</h3>
+          <p id="kpiModalSubtitle" class="text-xs text-slate-400">Listado en vivo</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="kpiSearchInput" type="text" placeholder="Buscar nombre, patente o correo..." class="px-3 py-1.5 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white w-48 sm:w-60 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button id="btnExportKpiCsv" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Exportar CSV / Excel</span>
+          </button>
+          <button id="btnCloseKpiModal" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-auto flex-1 border border-slate-800 rounded-2xl">
+        <table class="w-full text-left text-xs">
+          <thead id="kpiModalHead" class="bg-slate-950 text-slate-400 uppercase text-[10px] sticky top-0"></thead>
+          <tbody id="kpiModalBody" class="divide-y divide-slate-800"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -1264,6 +1293,166 @@
       a.download = `liquidacion_${safeName}_${monthVal}.csv`;
       a.click();
     }
+
+    let activeKpiMode = null;
+
+    function getKpiRows(mode) {
+      const q = (document.getElementById('kpiSearchInput').value || '').trim().toLowerCase();
+      let list = [];
+      if (mode === 'avail') {
+        list = state.greenboys.filter(g => g.status === 'available');
+      } else if (mode === 'route') {
+        list = state.greenboys.filter(g => g.status === 'on_route');
+      } else {
+        list = [...state.greenboys];
+      }
+      if (!q) return list;
+      return list.filter(g =>
+        (g.name || '').toLowerCase().includes(q) ||
+        (g.email || '').toLowerCase().includes(q) ||
+        (g.plate || '').toLowerCase().includes(q) ||
+        (g.vehicle || '').toLowerCase().includes(q) ||
+        (g.city || '').toLowerCase().includes(q)
+      );
+    }
+
+    function renderKpiModalTable() {
+      if (!activeKpiMode) return;
+      const head = document.getElementById('kpiModalHead');
+      const body = document.getElementById('kpiModalBody');
+      const rows = getKpiRows(activeKpiMode);
+
+      if (activeKpiMode === 'route') {
+        head.innerHTML = `<tr>
+          <th class="px-3 py-2.5">#</th>
+          <th class="px-3 py-2.5">GreenPilot</th>
+          <th class="px-3 py-2.5">Vehículo / Patente</th>
+          <th class="px-3 py-2.5">Ruta (A → B)</th>
+          <th class="px-3 py-2.5">Etapa</th>
+          <th class="px-3 py-2.5">Código</th>
+          <th class="px-3 py-2.5 text-right">Valor CLP</th>
+          <th class="px-3 py-2.5">Ubicación GPS</th>
+        </tr>`;
+        if (rows.length === 0) {
+          body.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No hay GreenPilots en ruta en este momento.</td></tr>';
+          return;
+        }
+        body.innerHTML = rows.map((g, idx) => {
+          const trip = state.activeTripsByDriver[g.email];
+          const meta = trip ? parseTripMeta(trip.description) : {};
+          const routeStr = trip ? [trip.origin, trip.dest, ...(meta.stops || [])].join(' → ') : 'Sin viaje asociado';
+          const stage = trip ? (trip.stage || 'En ruta') : 'En ruta';
+          const amt = Number(meta.amount || 0);
+          const hasCoords = typeof g.lat === 'number' && typeof g.lng === 'number';
+          return `<tr class="hover:bg-slate-800/40">
+            <td class="px-3 py-2.5 font-mono text-slate-400">${idx + 1}</td>
+            <td class="px-3 py-2.5 font-semibold text-white">${g.name || '—'}<div class="text-[10px] text-slate-400">${g.email || ''}</div></td>
+            <td class="px-3 py-2.5">${g.vehicle || '—'} · <span class="font-mono text-slate-300">${g.plate || '—'}</span></td>
+            <td class="px-3 py-2.5 text-slate-200 max-w-xs">${routeStr}</td>
+            <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px]">${stage}</span></td>
+            <td class="px-3 py-2.5 font-mono text-emerald-300 font-bold">${meta.code || '—'}</td>
+            <td class="px-3 py-2.5 text-right font-bold text-emerald-400">$${amt.toLocaleString('es-CL')}</td>
+            <td class="px-3 py-2.5">${hasCoords ? `<a href="https://maps.google.com/?q=${g.lat.toFixed(5)},${g.lng.toFixed(5)}" target="_blank" class="text-sky-400 underline font-mono text-[11px]">${g.lat.toFixed(4)}, ${g.lng.toFixed(4)}</a>` : '—'}</td>
+          </tr>`;
+        }).join('');
+        return;
+      }
+
+      head.innerHTML = `<tr>
+        <th class="px-3 py-2.5">#</th>
+        <th class="px-3 py-2.5">GreenPilot</th>
+        <th class="px-3 py-2.5">Teléfono</th>
+        <th class="px-3 py-2.5">Vehículo / Patente</th>
+        <th class="px-3 py-2.5">Comuna</th>
+        <th class="px-3 py-2.5">Horario</th>
+        <th class="px-3 py-2.5">Estado</th>
+        <th class="px-3 py-2.5">Documentos</th>
+        <th class="px-3 py-2.5 text-right">Acción</th>
+      </tr>`;
+
+      if (rows.length === 0) {
+        body.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">No hay registros para mostrar.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = rows.map((g, idx) => {
+        const statusBadge = g.status === 'available'
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">Disponible</span>'
+          : g.status === 'on_route'
+            ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px]">En Ruta</span>'
+            : g.status === 'assigned'
+              ? '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold text-[10px]">Asignado</span>'
+              : '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-bold text-[10px]">Desconectado</span>';
+        const docsBadge = g.docs_valid
+          ? '<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">Vigentes</span>'
+          : '<span class="px-2 py-0.5 rounded bg-red-500/15 text-red-300 text-[10px] font-semibold">Pendientes</span>';
+        const actionBtn = g.status === 'available'
+          ? `<button type="button" onclick="document.getElementById('kpiListModal').classList.add('hidden'); openAssignModalFor('${g.email}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">Asignar</button>`
+          : '<span class="text-[11px] text-slate-500">—</span>';
+        return `<tr class="hover:bg-slate-800/40">
+          <td class="px-3 py-2.5 font-mono text-slate-400">${idx + 1}</td>
+          <td class="px-3 py-2.5 font-semibold text-white">${g.name || '—'}<div class="text-[10px] text-slate-400">${g.email || ''}</div></td>
+          <td class="px-3 py-2.5 text-slate-300 font-mono">${g.phone || '—'}</td>
+          <td class="px-3 py-2.5">${g.vehicle || '—'} · <span class="font-mono text-slate-300">${g.plate || '—'}</span></td>
+          <td class="px-3 py-2.5 text-slate-300">${g.city || '—'}</td>
+          <td class="px-3 py-2.5 font-mono text-slate-300">${g.schedule_start || '—'}–${g.schedule_end || '—'}</td>
+          <td class="px-3 py-2.5">${statusBadge}</td>
+          <td class="px-3 py-2.5">${docsBadge}</td>
+          <td class="px-3 py-2.5 text-right">${actionBtn}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openKpiModal(mode) {
+      activeKpiMode = mode;
+      const titles = {
+        avail: ['Planilla: GreenPilots Disponibles', 'Conductores conectados listos para asignar despacho'],
+        route: ['Planilla: En Ruta (Punto A→B)', 'Conductores con viaje activo en tránsito'],
+        total: ['Planilla: Registrados Totales', 'Nómina completa de GreenPilots registrados en el sistema']
+      };
+      document.getElementById('kpiModalTitle').textContent = titles[mode][0];
+      document.getElementById('kpiModalSubtitle').textContent = titles[mode][1];
+      document.getElementById('kpiSearchInput').value = '';
+      renderKpiModalTable();
+      document.getElementById('kpiListModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.getElementById('btnOpenAvail').addEventListener('click', () => openKpiModal('avail'));
+    document.getElementById('btnOpenRoute').addEventListener('click', () => openKpiModal('route'));
+    document.getElementById('btnOpenTotal').addEventListener('click', () => openKpiModal('total'));
+    document.getElementById('btnCloseKpiModal').addEventListener('click', () => {
+      activeKpiMode = null;
+      document.getElementById('kpiListModal').classList.add('hidden');
+    });
+    document.getElementById('kpiSearchInput').addEventListener('input', renderKpiModalTable);
+
+    document.getElementById('btnExportKpiCsv').addEventListener('click', () => {
+      if (!activeKpiMode) return;
+      const list = getKpiRows(activeKpiMode);
+      let rows = [];
+      if (activeKpiMode === 'route') {
+        rows.push(['#', 'GreenPilot', 'Correo', 'Vehiculo', 'Patente', 'Ruta', 'Etapa', 'Codigo', 'Valor CLP', 'Lat', 'Lng']);
+        list.forEach((g, idx) => {
+          const trip = state.activeTripsByDriver[g.email];
+          const meta = trip ? parseTripMeta(trip.description) : {};
+          const routeStr = trip ? [trip.origin, trip.dest, ...(meta.stops || [])].join(' -> ') : '';
+          rows.push([idx + 1, g.name || '', g.email || '', g.vehicle || '', g.plate || '', routeStr, trip ? (trip.stage || '') : '', meta.code || '', Number(meta.amount || 0), g.lat ?? '', g.lng ?? '']);
+        });
+      } else {
+        rows.push(['#', 'Nombre', 'Correo', 'Telefono', 'Vehiculo', 'Patente', 'Comuna', 'Horario Inicio', 'Horario Fin', 'Estado', 'Docs Vigentes']);
+        list.forEach((g, idx) => {
+          rows.push([idx + 1, g.name || '', g.email || '', g.phone || '', g.vehicle || '', g.plate || '', g.city || '', g.schedule_start || '', g.schedule_end || '', g.status || '', g.docs_valid ? 'SI' : 'NO']);
+        });
+      }
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const today = new Date().toISOString().slice(0, 10);
+      a.download = `planilla_greengrid_${activeKpiMode}_${today}.csv`;
+      a.click();
+    });
 
     document.getElementById('btnOpenPayouts').addEventListener('click', () => {
       const now = new Date();
